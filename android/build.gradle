@@ -1,9 +1,9 @@
 buildscript {
     ext {
-        buildToolsVersion = "35.0.0"
+        buildToolsVersion = "36.0.0"
         minSdkVersion = 24
-        compileSdkVersion = 35
-        targetSdkVersion = 35
+        compileSdkVersion = 36
+        targetSdkVersion = 36
         ndkVersion = "27.1.12297006"
         kotlinVersion = "2.0.21"
     }
@@ -16,7 +16,7 @@ buildscript {
     }
 
     dependencies {
-        classpath("com.android.tools.build:gradle:8.8.0")
+        classpath("com.android.tools.build:gradle:8.9.1")
         classpath("com.facebook.react:react-native-gradle-plugin")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21")
         classpath("com.google.gms:google-services:4.4.2")
@@ -48,8 +48,10 @@ subprojects {
         if (project.hasProperty('android')) {
             def current = project.android.compileSdkVersion
             def currentInt = (current instanceof Integer) ? current : current.toString().replace('android-', '').toInteger()
-            if (currentInt < 35) {
-                project.android.compileSdkVersion 35
+            // 타깃을 36 으로 올렸으니 라이브러리도 같이 올린다. 낮은 채로 두면
+            // 'compileSdk 가 targetSdk 보다 낮다' 로 빌드가 막히거나 경고가 쏟아진다.
+            if (currentInt < 36) {
+                project.android.compileSdkVersion 36
             }
         }
     }
