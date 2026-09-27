@@ -64,7 +64,14 @@ jobs:
       - name: Create .env file
         run: |
           echo "API_BASE_URL=http://onz-cocktail.kr/onz" >> .env
-          echo "GOOGLE_PLACES_API_KEY=AIzaSyDeWHr3QIavBa4RGYwZly8h0sNTfLmQ" >> .env
+          # Places 키는 레포 시크릿에서 주입한다. 이 레포는 퍼블릭이라 평문으로 두면
+          # 파일과 커밋 히스토리에 그대로 남는다.
+          # 비어 있으면 지도·장소 검색만 조용히 죽어 원인을 찾기 어려우니 여기서 먼저 멈춘다.
+          if [ -z "${{ secrets.GOOGLE_PLACES_API_KEY }}" ]; then
+            echo "::error::GOOGLE_PLACES_API_KEY 시크릿이 비어 있습니다. gh secret set GOOGLE_PLACES_API_KEY 로 등록하세요."
+            exit 1
+          fi
+          echo "GOOGLE_PLACES_API_KEY=${{ secrets.GOOGLE_PLACES_API_KEY }}" >> .env
           echo "GOOGLE_CLIENT_ID=1058340377075-vt8u6qabph0f0van79eqhkt9j2f1jkbe.apps.googleusercontent.com" >> .env
           echo "GOOGLE_REDIRECT_URI=com.googleusercontent.apps.1058340377075-vt8u6qabph0f0van79eqhkt9j2f1jkbe:/oauth2redirect/google" >> .env
 
@@ -131,7 +138,14 @@ jobs:
       - name: Create .env file
         run: |
           echo "API_BASE_URL=http://onz-cocktail.kr/onz" >> .env
-          echo "GOOGLE_PLACES_API_KEY=AIzaSyDeWHr3QIavBa4RGYwZly8h0sNTfLmQ" >> .env
+          # Places 키는 레포 시크릿에서 주입한다. 이 레포는 퍼블릭이라 평문으로 두면
+          # 파일과 커밋 히스토리에 그대로 남는다.
+          # 비어 있으면 지도·장소 검색만 조용히 죽어 원인을 찾기 어려우니 여기서 먼저 멈춘다.
+          if [ -z "${{ secrets.GOOGLE_PLACES_API_KEY }}" ]; then
+            echo "::error::GOOGLE_PLACES_API_KEY 시크릿이 비어 있습니다. gh secret set GOOGLE_PLACES_API_KEY 로 등록하세요."
+            exit 1
+          fi
+          echo "GOOGLE_PLACES_API_KEY=${{ secrets.GOOGLE_PLACES_API_KEY }}" >> .env
           echo "GOOGLE_CLIENT_ID=1058340377075-vt8u6qabph0f0van79eqhkt9j2f1jkbe.apps.googleusercontent.com" >> .env
           echo "GOOGLE_REDIRECT_URI=com.googleusercontent.apps.1058340377075-vt8u6qabph0f0van79eqhkt9j2f1jkbe:/oauth2redirect/google" >> .env
 

@@ -70,11 +70,18 @@ jobs:
 
       - name: Create .env file
         run: |
-          # QA 내부배포: 로컬 BE(신규 바/뉴스/채팅/매거진 포함)를 Tailscale Funnel 로 노출한 고정 URL.
-          # cloudflared quick 터널과 달리 재발급되지 않으므로 APK 를 다시 굽지 않아도 계속 유효하다.
-          # 프로덕션(onz-cocktail.kr)에는 아직 신규 기능이 없어 QA 만 이 주소를 바라본다.
+          # QA 도 프로덕션 백엔드(onz-cocktail.kr)를 바라본다.
+          # 한때 로컬 BE 를 Tailscale Funnel 로 띄워 그쪽을 봤지만, 바/뉴스/매거진이
+          # 프로덕션에 올라간 뒤로는 그럴 이유가 없다 — 내 맥이 꺼져도 테스터가 쓸 수 있어야 한다.
           echo "API_BASE_URL=http://onz-cocktail.kr/onz" >> .env
-          echo "GOOGLE_PLACES_API_KEY=AIzaSyDeWHr3QIavBa4RGYwZly8h0sNTfLmQ" >> .env
+          # Places 키는 레포 시크릿에서 주입한다. 이 레포는 퍼블릭이라 평문으로 두면
+          # 파일과 커밋 히스토리에 그대로 남는다.
+          # 비어 있으면 지도·장소 검색만 조용히 죽어 원인을 찾기 어려우니 여기서 먼저 멈춘다.
+          if [ -z "${{ secrets.GOOGLE_PLACES_API_KEY }}" ]; then
+            echo "::error::GOOGLE_PLACES_API_KEY 시크릿이 비어 있습니다. gh secret set GOOGLE_PLACES_API_KEY 로 등록하세요."
+            exit 1
+          fi
+          echo "GOOGLE_PLACES_API_KEY=${{ secrets.GOOGLE_PLACES_API_KEY }}" >> .env
           echo "GOOGLE_CLIENT_ID=1058340377075-vt8u6qabph0f0van79eqhkt9j2f1jkbe.apps.googleusercontent.com" >> .env
           echo "GOOGLE_REDIRECT_URI=com.googleusercontent.apps.1058340377075-vt8u6qabph0f0van79eqhkt9j2f1jkbe:/oauth2redirect/google" >> .env
           echo "SENTRY_ENV=qa" >> .env
@@ -161,9 +168,16 @@ jobs:
 
       - name: Create .env file
         run: |
-          # Android 잡과 동일한 QA 주소를 바라본다. Tailscale Funnel 고정 주소라 자동 갱신이 필요 없다.
+          # Android 잡과 동일한 주소를 바라본다.
           echo "API_BASE_URL=http://onz-cocktail.kr/onz" >> .env
-          echo "GOOGLE_PLACES_API_KEY=AIzaSyDeWHr3QIavBa4RGYwZly8h0sNTfLmQ" >> .env
+          # Places 키는 레포 시크릿에서 주입한다. 이 레포는 퍼블릭이라 평문으로 두면
+          # 파일과 커밋 히스토리에 그대로 남는다.
+          # 비어 있으면 지도·장소 검색만 조용히 죽어 원인을 찾기 어려우니 여기서 먼저 멈춘다.
+          if [ -z "${{ secrets.GOOGLE_PLACES_API_KEY }}" ]; then
+            echo "::error::GOOGLE_PLACES_API_KEY 시크릿이 비어 있습니다. gh secret set GOOGLE_PLACES_API_KEY 로 등록하세요."
+            exit 1
+          fi
+          echo "GOOGLE_PLACES_API_KEY=${{ secrets.GOOGLE_PLACES_API_KEY }}" >> .env
           echo "GOOGLE_CLIENT_ID=1058340377075-vt8u6qabph0f0van79eqhkt9j2f1jkbe.apps.googleusercontent.com" >> .env
           echo "GOOGLE_REDIRECT_URI=com.googleusercontent.apps.1058340377075-vt8u6qabph0f0van79eqhkt9j2f1jkbe:/oauth2redirect/google" >> .env
           echo "SENTRY_ENV=qa" >> .env
