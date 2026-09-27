@@ -8,6 +8,7 @@ import { DEFAULT_FILTER, FilterState } from '../../Components/BottomSheet/Filter
 import instance from '../../tokenRequest/axios_interceptor';
 import Toast from 'react-native-toast-message';
 import { isAuthError } from '../../lib/auth';
+import { onlyWithImage } from '../../lib/cocktailVisibility';
 
 const PAGE_SIZE = 10;
 
@@ -62,7 +63,9 @@ const useAllCocktailViewModel = (keyword?: string, deps?: UseSearchResultDeps) =
     });
 
     // 전체 페이지를 하나의 배열로 합침
-    const results = data?.pages.flat() ?? [];
+    // 사진 없는 칵테일은 둘러보기 목록에서 감춘다. 반드시 합친 뒤에 거른다 —
+    // 가져오는 단계에서 거르면 페이지 길이가 줄어 목록이 조기 종료된다.
+    const results = onlyWithImage(data?.pages.flat() ?? []);
 
     const loadMore = useCallback(() => {
         if (hasNextPage && !isFetchingNextPage) {

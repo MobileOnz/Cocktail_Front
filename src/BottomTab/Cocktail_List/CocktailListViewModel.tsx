@@ -8,6 +8,7 @@ import { getToken } from '../../tokenRequest/Token';
 import Toast from 'react-native-toast-message';
 import perf from '@react-native-firebase/perf';
 import { trackViewHomeOncePerSession } from '../../analytics/eventProperty';
+import { onlyWithImage } from '../../lib/cocktailVisibility';
 
 type UseSearchResultDeps = {
   repository?: IHomeCocktailRepository;
@@ -111,11 +112,13 @@ export const useHomeViewModel = (deps?: UseSearchResultDeps) => {
   return {
     bookmarked,
     randomCocktail: data?.randomCocktail,
-    bestCocktail: data?.bestCocktail ?? [],
-    newCocktail: data?.newCocktail ?? [],
-    refreshList: data?.refreshList ?? [],
-    beginnerList: data?.beginnerList ?? [],
-    intermediateList: data?.intermediateList ?? [],
+    // 사진 없는 칵테일은 홈 가로 목록에서도 감춘다.
+    // randomCocktail(단건)은 그대로 둔다 — 걸러서 undefined 가 되면 히어로가 빈다.
+    bestCocktail: onlyWithImage(data?.bestCocktail ?? []),
+    newCocktail: onlyWithImage(data?.newCocktail ?? []),
+    refreshList: onlyWithImage(data?.refreshList ?? []),
+    beginnerList: onlyWithImage(data?.beginnerList ?? []),
+    intermediateList: onlyWithImage(data?.intermediateList ?? []),
     loading: isLoading,
     error: error ? '데이터 로딩 중 오류가 발생했습니다.' : null,
     handleScroll,

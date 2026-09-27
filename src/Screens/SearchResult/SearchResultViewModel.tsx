@@ -9,6 +9,7 @@ import { DEFAULT_FILTER, FilterState } from '../../Components/BottomSheet/Filter
 import instance from '../../tokenRequest/axios_interceptor';
 import Toast from 'react-native-toast-message';
 import { isAuthError } from '../../lib/auth';
+import { onlyWithImage } from '../../lib/cocktailVisibility';
 
 type UseSearchResultDeps = {
     repository?: ISearchRepository;
@@ -86,7 +87,7 @@ const useSearchResultViewModel = (keyword: string, deps?: UseSearchResultDeps) =
     }, [queryClient, keyword, appliedFilter]);
 
     return {
-        results: data ?? [],
+        results: onlyWithImage(data ?? []),
         loading: isLoading,
         error: error ? '검색 중 오류가 발생했습니다.' : null,
         refetch: applyFilter,
