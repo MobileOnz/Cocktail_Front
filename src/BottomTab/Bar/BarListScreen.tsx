@@ -112,7 +112,7 @@ const BarListScreen: React.FC = () => {
       // 권한/좌표 실패는 목록 실패와 다른 사고다 — 사용자가 할 일이 다르므로 문구를 나눈다.
       if (s === 'distance') {
         const granted = await ensureLocationPermission();
-        if (stale()) return;
+        if (stale()) {return;}
         if (!granted) {
           setBars([]);
           setError('위치 권한이 필요합니다.\n설정에서 위치 접근을 허용하면 가까운 바부터 보여드려요.');
@@ -122,7 +122,7 @@ const BarListScreen: React.FC = () => {
         try {
           coords = await getCurrentPosition();
         } catch {
-          if (stale()) return;
+          if (stale()) {return;}
           setBars([]);
           setError('현재 위치를 찾지 못했어요.\n실내이거나 GPS 신호가 약할 수 있어요.');
           return;
@@ -130,7 +130,7 @@ const BarListScreen: React.FC = () => {
         const res = await instance.get('/api/v2/bars/nearby', {
           params: { lat: coords.lat, lng: coords.lng, radiusM: NEARBY_RADIUS_M, limit: 30, ...moodParam },
         });
-        if (stale()) return;
+        if (stale()) {return;}
         setBars((res.data?.data ?? []) as BarListItem[]);
         return;
       }
@@ -138,10 +138,10 @@ const BarListScreen: React.FC = () => {
       const res = await instance.get('/api/v2/bars', {
         params: { sort: s, limit: 30, ...moodParam },
       });
-      if (stale()) return;
+      if (stale()) {return;}
       setBars((res.data?.data ?? []) as BarListItem[]);
     } catch (e: any) {
-      if (stale()) return;
+      if (stale()) {return;}
       console.warn('[BarList] fetch error', e?.message ?? e);
       setError(e?.response?.data?.msg ?? '바 목록을 불러오지 못했습니다');
       setBars([]);
