@@ -70,6 +70,11 @@ const NewsDetailScreen = () => {
     navigation.navigate('CocktailDetailScreen', { cocktailId });
   };
 
+  // bar_card 블록 → 바 상세. BarDetailScreen 의 라우트 파라미터는 { slug }.
+  const goBar = (slug: string) => {
+    navigation.navigate('BarDetailScreen', { slug });
+  };
+
   const titleText = detail?.titleLines && detail.titleLines.length > 0
     ? detail.titleLines.join('\n')
     : detail?.title ?? '';
@@ -136,7 +141,11 @@ const NewsDetailScreen = () => {
                 <Text style={styles.summary}>본문을 표시할 수 없습니다.</Text>
               )}
             >
-              <MagazineBlockRenderer blocks={detail.content} onCocktailPress={goCocktail} />
+              <MagazineBlockRenderer
+                blocks={detail.content}
+                onCocktailPress={goCocktail}
+                onBarPress={goBar}
+              />
             </ErrorBoundary>
 
             {detail.tags && detail.tags.length > 0 && (

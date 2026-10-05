@@ -1,11 +1,13 @@
 // MagazineBlockRenderer.tsx
 // 매거진 블록 배열(content JSONB)을 렌더한다.
-// 지원: paragraph(+bold marks) · heading · quote(+cite) · cocktail_spec(카드, 칵테일 링크).
+// 지원: paragraph(+bold marks) · heading · quote(+cite) · cocktail_spec(카드, 칵테일 링크)
+//       · bar_card(바 카드, 바 상세 링크).
 // 미지원 타입은 조용히 스킵한다.
 import React from 'react';
 import { View, Text, StyleSheet, Image, Pressable } from 'react-native';
 import { fontPercentage, heightPercentage, widthPercentage } from '../../assets/styles/FigmaScreen';
-import {fonts, fontSize, koreanBreak, radius, spacing, night} from '../../lib/theme';
+import {fonts, fontSize, koreanBreak, radius, spacing, night, round, space} from '../../lib/theme';
+import RemoteImage from '../../Components/common/RemoteImage';
 import type { MagazineBlock, MagazineMark, CocktailSpecRow } from '../../types/api';
 
 type Segment = { t: string; bold: boolean };
@@ -40,9 +42,11 @@ function splitByMarks(text: string, marks?: MagazineMark[]): Segment[] {
 type Props = {
   blocks: MagazineBlock[];
   onCocktailPress?: (cocktailId: number) => void;
+  /** bar_card 를 눌렀을 때. 넘기지 않으면 카드는 그려지되 눌리지 않는다. */
+  onBarPress?: (slug: string) => void;
 };
 
-const MagazineBlockRenderer = ({ blocks, onCocktailPress }: Props) => {
+const MagazineBlockRenderer = ({ blocks, onCocktailPress, onBarPress }: Props) => {
   return (
     <View>
       {(Array.isArray(blocks) ? blocks : []).map((block, i) => {
@@ -102,6 +106,45 @@ const MagazineBlockRenderer = ({ blocks, onCocktailPress }: Props) => {
             );
             return cocktailId != null && onCocktailPress ? (
               <Pressable key={i} onPress={() => onCocktailPress(cocktailId)} accessibilityRole="button">
+                {inner}
+              </Pressable>
+            ) : (
+              <View key={i}>{inner}</View>
+            );
+          }
+          case 'bar_card': {
+            // 서버 JSONB 원본이라 키가 빠질 수 있다. 이름이 없으면 카드로서 의미가 없어 스킵.
+            const name = typeof b.name === 'string' ? b.name : '';
+            if (!name) { return null; }
+            const slug: string | null = typeof b.bar_slug === 'string' && b.bar_slug ? b.bar_slug : null;
+            const area = typeof b.area === 'string' ? b.area : '';
+            const tagline = typeof b.tagline === 'string' ? b.tagline : '';
+            const inner = (
+              <View style={styles.barCard}>
+                <RemoteImage
+                  uri={typeof b.image === 'string' ? b.image : null}
+                  style={styles.barImage}
+                  resizeMode="cover"
+                  tone="dark"
+                  glyphSize={24}
+                  accessibilityLabel={`${name} 사진`}
+                />
+                <View style={styles.barBody}>
+                  {!!area && <Text style={styles.barArea} numberOfLines={1}>{area}</Text>}
+                  <Text style={styles.barName} numberOfLines={1}>{name}</Text>
+                  {!!tagline && (
+                    <Text style={styles.barTagline} numberOfLines={2} {...koreanBreak}>{tagline}</Text>
+                  )}
+                  {slug != null && <Text style={styles.barLink}>바 보러 가기 ›</Text>}
+                </View>
+              </View>
+            );
+            return slug != null && onBarPress ? (
+              <Pressable
+                key={i}
+                onPress={() => onBarPress(slug)}
+                accessibilityRole="button"
+                accessibilityLabel={`${name} 바 상세 보기`}>
                 {inner}
               </Pressable>
             ) : (
@@ -205,6 +248,38 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: fontPercentage(fontSize.sm),
     color: night.text,
+  },
+  // 바 카드 — 칵테일 스펙 카드와 같은 면(night.surface) 위에 사진을 왼쪽에 둔 가로형.
+  // 본문 흐름 안에서 '글 속 소개'로 읽히도록 스펙 카드보다 낮게 잡는다.
+  barCard: {
+    flexDirection: 'row',
+    backgroundColor: night.surface,
+    borderRadius: round.md,
+    padding: space.md,
+    columnGap: space.md,
+    marginVertical: heightPercentage(spacing.md),
+  },
+  barImage: { width: 88, height: 88, borderRadius: round.sm },
+  barBody: { flex: 1, justifyContent: 'center' },
+  barArea: {
+    fontFamily: fonts.medium,
+    fontSize: fontPercentage(fontSize.xs),
+    color: night.textFaint,
+    marginBottom: 2,
+  },
+  barName: { fontFamily: fonts.bold, fontSize: fontPercentage(fontSize.lg), color: night.text },
+  barTagline: {
+    fontFamily: fonts.regular,
+    fontSize: fontPercentage(fontSize.sm),
+    lineHeight: fontPercentage(19),
+    color: night.textDim,
+    marginTop: space.xs,
+  },
+  barLink: {
+    marginTop: space.sm,
+    fontFamily: fonts.semibold,
+    fontSize: fontPercentage(fontSize.xs),
+    color: night.accent,
   },
   specLink: {
     marginTop: heightPercentage(spacing.md),
