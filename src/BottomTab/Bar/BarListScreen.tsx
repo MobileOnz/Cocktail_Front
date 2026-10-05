@@ -330,18 +330,21 @@ const styles = StyleSheet.create({
   },
   // 무드 칩 — 매거진 태그 칩과 같은 말(표면색 + 얇은 선, 켜지면 황동 채움).
   // 정렬 세그먼트보다 위에 둔다: 이 탭에서 먼저 고르는 건 '분위기'다.
-  moodBar: { flexGrow: 0, marginBottom: space.md },
-  moodBarContent: { paddingHorizontal: space.gutter, columnGap: space.sm },
+  // flexShrink 0: 세로 레이아웃에서 눌려 칩 위아래가 잘리던 것(시뮬 확인).
+  moodBar: { flexGrow: 0, flexShrink: 0, marginBottom: space.md },
+  moodBarContent: { paddingHorizontal: space.gutter, columnGap: space.sm, alignItems: 'center' },
   moodChip: {
     paddingHorizontal: space.md,
-    paddingVertical: space.sm,
+    minHeight: 36,
+    justifyContent: 'center',
     borderRadius: round.pill,
     borderWidth: 1,
     borderColor: night.line,
     backgroundColor: night.surface,
   },
   moodChipActive: { backgroundColor: night.accent, borderColor: night.accent },
-  moodChipText: { color: night.text, fontSize: 14, fontFamily: fonts.medium },
+  // lineHeight 없이 가로 ScrollView 안에 두면 Pretendard 글리프 위아래가 잘린다(시뮬 확인).
+  moodChipText: { color: night.text, fontSize: 14, lineHeight: 20, fontFamily: fonts.medium },
   moodChipTextActive: { color: night.onAccent },
   segmentBar: {
     flexDirection: 'row',
