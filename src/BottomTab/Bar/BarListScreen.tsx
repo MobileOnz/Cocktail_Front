@@ -1,8 +1,10 @@
 // src/BottomTab/Bar/BarListScreen.tsx
 //
-// 바 리스트 — Recommend 탭을 대체. 3 정렬(내 주변/큐레이션/최근).
+// 바 리스트 — Recommend 탭을 대체. 3 정렬(큐레이션/최근/내 주변) + 필터.
 // 정체성: "주변에서 지금 무드에 맞는 바 추천" (contract_guide_bar_2026_10_05).
-//   상단 무드 칩(GET /api/v2/bars/moods) → 고르면 mood 파라미터로 다시 조회.
+//   '필터' → 바텀시트(분위기·스타일, GET /api/v2/bars/moods) → 적용하면 mood/style 파라미터로 다시 조회.
+//   예전엔 무드 칩이 정렬 위에 늘 펼쳐져 있었다. 사용자 피드백: "칵테일 필터처럼 누르면 나오는 게 좋겠다"
+//   → 레시피북과 같은 시트(OpenBottomSheet + FilterSheetParts)로 옮겼다.
 //   카드는 사진 + 이름 + 가맹점 배지 + 한 줄 소개 + 무드/스타일 태그 + 주소·거리.
 // 진입은 BarDetailScreen.
 
@@ -21,7 +23,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { useTabBarSpace } from '../../lib/layout';
+import { useTabBarSpace, getFloatingTabBarStyle } from '../../lib/layout';
 import { fonts, night, space, round, koreanBreak } from '../../lib/theme';
 import RemoteImage from '../../Components/common/RemoteImage';
 import Geolocation from 'react-native-geolocation-service';
@@ -31,6 +33,15 @@ import SkeletonList from '../../Components/common/SkeletonList';
 import instance from '../../tokenRequest/axios_interceptor';
 import { unwrap } from '../../lib/api';
 import type { BarListItem, BarMoodsResponse } from '../../types/api';
+import OpenBottomSheet, { OpenBottomSheetHandle } from '../../Components/BottomSheet/OpenBottomSheet';
+import { FilterSheetFooter } from '../../Components/BottomSheet/FilterSheetParts';
+import FilterTriggerRow from '../../Components/Filter/FilterTriggerRow';
+import BarFilterBottomSheet, {
+  BarFilter,
+  BarFilterBottomSheetRef,
+  EMPTY_BAR_FILTER,
+  countBarFilters,
+} from '../../Components/BottomSheet/BarFilterBottomSheet/BarFilterBottomSheet';
 
 type Sort = 'curated' | 'distance' | 'recent';
 
@@ -46,9 +57,9 @@ function cardTags(item: BarListItem): string[] {
   return Array.from(new Set(all)).slice(0, MAX_CARD_TAGS);
 }
 
-/** moods 응답에서 칩 이름만. 계약은 {name,count}[] 이지만 문자열 배열이 와도 받는다. */
-function moodNames(data: BarMoodsResponse | null | undefined): string[] {
-  const raw: unknown[] = Array.isArray(data?.moods) ? (data!.moods as unknown[]) : [];
+/** moods 응답의 moods/styles 에서 이름만. 계약은 {name,count}[] 이지만 문자열 배열이 와도 받는다. */
+function tagNames(list: unknown): string[] {
+  const raw: unknown[] = Array.isArray(list) ? list : [];
   return raw
     .map(m => (typeof m === 'string' ? m : (m as any)?.name))
     .filter((n): n is string => typeof n === 'string' && n.length > 0);
@@ -56,6 +67,15 @@ function moodNames(data: BarMoodsResponse | null | undefined): string[] {
 
 /** '내 주변' 검색 반경. 백엔드 기본값(3km)보다 넉넉히 잡아 결과가 비지 않게 한다. */
 const NEARBY_RADIUS_M = 10000;
+
+/** 정렬 세그먼트 순서. 필터는 정렬이 아니라 따로 붙는 버튼이다. */
+const SORTS: { key: Sort; label: string }[] = [
+  { key: 'curated', label: '큐레이션' },
+  { key: 'recent', label: '최근' },
+  { key: 'distance', label: '내 주변' },
+];
+
+type FilterOptions = { moods: string[]; styles: string[] };
 
 async function ensureLocationPermission(): Promise<boolean> {
   if (Platform.OS === 'android') {
@@ -88,25 +108,37 @@ const BarListScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 무드 칩. 불러오기 실패·빈 응답이면 [] → 칩 줄 자체를 숨긴다(목록은 그대로).
-  const [moods, setMoods] = useState<string[]>([]);
-  const [mood, setMood] = useState<string | null>(null);
-  // 칩/정렬을 빠르게 바꾸면 이전 요청 응답이 늦게 도착해 목록을 덮는다. 세대 번호로 버린다.
+  // 필터 시트 재료. 불러오기 실패·둘 다 빈 응답이면 null → '필터' 버튼을 숨긴다(목록은 그대로).
+  const [filterOptions, setFilterOptions] = useState<FilterOptions | null>(null);
+  // 적용된 필터. 시트 안 선택(초안)은 BarFilterBottomSheet 가 들고 있다.
+  const [filter, setFilter] = useState<BarFilter>(EMPTY_BAR_FILTER);
+  const filterCount = countBarFilters(filter);
+  const sheetRef = useRef<OpenBottomSheetHandle>(null);
+  const barFilterRef = useRef<BarFilterBottomSheetRef>(null);
+  // 정렬/필터를 빠르게 바꾸면 이전 요청 응답이 늦게 도착해 목록을 덮는다. 세대 번호로 버린다.
   const generation = useRef(0);
 
   useEffect(() => {
     instance
       .get('/api/v2/bars/moods')
-      .then(res => setMoods(moodNames(unwrap<BarMoodsResponse>(res))))
-      .catch(() => setMoods([]));
+      .then(res => {
+        const data = unwrap<BarMoodsResponse>(res);
+        const opts = { moods: tagNames(data?.moods), styles: tagNames(data?.styles) };
+        setFilterOptions(opts.moods.length + opts.styles.length > 0 ? opts : null);
+      })
+      .catch(() => setFilterOptions(null));
   }, []);
 
-  const fetchBars = useCallback(async (s: Sort, m: string | null) => {
+  const fetchBars = useCallback(async (s: Sort, f: BarFilter) => {
     const gen = ++generation.current;
     const stale = () => gen !== generation.current;
     setError(null);
     setLoading(true);
-    const moodParam = m ? { mood: m } : {};
+    // 백엔드는 mood·style 을 각각 하나씩 받는다. 없는 키는 아예 보내지 않는다.
+    const moodParam = {
+      ...(f.mood ? { mood: f.mood } : {}),
+      ...(f.style ? { style: f.style } : {}),
+    };
     try {
       // '내 주변'만 별도 엔드포인트를 쓴다. 백엔드가 거리순으로 정렬하고 distanceKm 를 채워준다.
       // 권한/좌표 실패는 목록 실패와 다른 사고다 — 사용자가 할 일이 다르므로 문구를 나눈다.
@@ -153,14 +185,31 @@ const BarListScreen: React.FC = () => {
     }
   }, []);
 
+  // 객체 대신 원시값을 의존성으로 — 같은 조건으로 다시 적용해도 재조회하지 않는다.
   useEffect(() => {
-    fetchBars(sort, mood);
-  }, [sort, mood, fetchBars]);
+    fetchBars(sort, { mood: filter.mood, style: filter.style });
+  }, [sort, filter.mood, filter.style, fetchBars]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchBars(sort, mood);
+    fetchBars(sort, filter);
   };
+
+  const clearFilter = useCallback(() => setFilter(EMPTY_BAR_FILTER), []);
+
+  // 레시피북과 같은 처리: 시트가 떠 있는 동안 떠 있는 탭바를 숨기고(푸터 버튼을 가린다),
+  // '적용하기' 없이 닫히면 시트 안 선택을 적용된 값으로 되돌린다.
+  const handleSheetIndexChange = useCallback(
+    (index: number) => {
+      if (index === -1) {
+        barFilterRef.current?.revert();
+      }
+      navigation.setOptions({
+        tabBarStyle: index === -1 ? getFloatingTabBarStyle(insets.bottom) : { display: 'none' },
+      });
+    },
+    [navigation, insets.bottom],
+  );
 
   const renderRight = (item: BarListItem) => {
     // 거리는 정렬과 무관하게, 서버가 줬으면 보여준다. 1km 미만은 m 가 훨씬 잘 읽힌다.
@@ -190,62 +239,64 @@ const BarListScreen: React.FC = () => {
         근처에서 지금 기분에 맞는 바를 찾아드려요
       </Text>
 
-      {moods.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.moodBar}
-          contentContainerStyle={styles.moodBarContent}>
-          {moods.map(m => {
-            const on = mood === m;
-            return (
-              <TouchableOpacity
-                key={m}
-                style={[styles.moodChip, on && styles.moodChipActive]}
-                onPress={() => setMood(on ? null : m)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`${m} 분위기 ${on ? '해제' : '선택'}`}>
-                <Text style={[styles.moodChipText, on && styles.moodChipTextActive]}>{m}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      )}
-
-      <View style={styles.segmentBar}>
-        {(['curated', 'distance', 'recent'] as Sort[]).map(s => (
-          <TouchableOpacity
-            key={s}
-            style={[styles.segment, sort === s && styles.segmentActive]}
-            onPress={() => setSort(s)}>
-            <Text style={[styles.segmentText, sort === s && styles.segmentTextActive]}>
-              {s === 'curated' ? '큐레이션' : s === 'distance' ? '내 주변' : '최근'}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {/* 정렬 3개 + 필터 버튼. 작은 폰에서 넘치면 가로로 밀린다.
+          flexShrink 0: 세로 레이아웃에서 가로 ScrollView 가 눌려 칩 위아래가 잘리던 이력(시뮬 확인). */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.segmentScroll}
+        contentContainerStyle={styles.segmentBar}>
+        {SORTS.map(({ key, label }) => {
+          const on = sort === key;
+          return (
+            <TouchableOpacity
+              key={key}
+              style={[styles.segment, on && styles.segmentActive]}
+              onPress={() => setSort(key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}>
+              <Text style={[styles.segmentText, on && styles.segmentTextActive]}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+        {filterOptions && (
+          <FilterTriggerRow
+            label="필터"
+            count={filterCount}
+            compactReset
+            onPress={() => sheetRef.current?.open()}
+            onReset={clearFilter}
+            style={styles.filterTrigger}
+          />
+        )}
+      </ScrollView>
 
       {loading && bars.length === 0 ? (
         <SkeletonList count={5} variant="row" />
       ) : error ? (
-        <ErrorState message={error} onRetry={() => fetchBars(sort, mood)} />
+        <ErrorState message={error} onRetry={() => fetchBars(sort, filter)} />
       ) : bars.length === 0 ? (
-        <EmptyState
-          title={
-            mood
-              ? `'${mood}' 분위기의 바를 아직 못 찾았어요`
-              : sort === 'distance' ? '근처에 등록된 바가 없어요' : '등록된 바가 없습니다'
-          }
-          description={
-            mood
-              ? '다른 분위기를 골라보거나 칩을 한 번 더 눌러 해제해보세요.'
-              : sort === 'distance'
-              ? `${NEARBY_RADIUS_M / 1000}km 안에서 찾지 못했어요. 큐레이션 탭을 둘러보세요.`
-              : '조금 뒤에 다시 확인해주세요.'
-          }
-          emoji="📍"
-        />
+        filterCount > 0 ? (
+          <EmptyState
+            tone="dark"
+            title="조건에 맞는 바가 아직 없어요"
+            description={`${[filter.mood, filter.style].filter(Boolean).join(' · ')} 조건으로는 찾지 못했어요.`}
+            actionLabel="필터 해제"
+            onAction={clearFilter}
+            emoji="📍"
+          />
+        ) : (
+          <EmptyState
+            tone="dark"
+            title={sort === 'distance' ? '근처에 등록된 바가 없어요' : '등록된 바가 없습니다'}
+            description={
+              sort === 'distance'
+                ? `${NEARBY_RADIUS_M / 1000}km 안에서 찾지 못했어요. 큐레이션 탭을 둘러보세요.`
+                : '조금 뒤에 다시 확인해주세요.'
+            }
+            emoji="📍"
+          />
+        )
       ) : (
         <FlatList
           contentContainerStyle={{ paddingBottom: tabBarSpace }}
@@ -304,6 +355,31 @@ const BarListScreen: React.FC = () => {
           )}
         />
       )}
+
+      {filterOptions && (
+        <OpenBottomSheet
+          ref={sheetRef}
+          // 열려 있는 동안 탭바를 숨기므로 탭바를 피할 여백은 필요 없다(레시피북과 동일).
+          avoidTabBar={false}
+          onIndexChange={handleSheetIndexChange}
+          footer={
+            <FilterSheetFooter
+              onReset={() => barFilterRef.current?.clear()}
+              onApply={() => {
+                barFilterRef.current?.apply();
+                sheetRef.current?.close();
+              }}
+            />
+          }>
+          <BarFilterBottomSheet
+            ref={barFilterRef}
+            moods={filterOptions.moods}
+            styles={filterOptions.styles}
+            appliedValue={filter}
+            onApply={setFilter}
+          />
+        </OpenBottomSheet>
+      )}
     </View>
   );
 };
@@ -328,32 +404,19 @@ const styles = StyleSheet.create({
     marginTop: space.xs,
     marginBottom: space.lg,
   },
-  // 무드 칩 — 매거진 태그 칩과 같은 말(표면색 + 얇은 선, 켜지면 황동 채움).
-  // 정렬 세그먼트보다 위에 둔다: 이 탭에서 먼저 고르는 건 '분위기'다.
-  // flexShrink 0: 세로 레이아웃에서 눌려 칩 위아래가 잘리던 것(시뮬 확인).
-  moodBar: { flexGrow: 0, flexShrink: 0, marginBottom: space.md },
-  moodBarContent: { paddingHorizontal: space.gutter, columnGap: space.sm, alignItems: 'center' },
-  moodChip: {
-    paddingHorizontal: space.md,
-    minHeight: 36,
-    justifyContent: 'center',
-    borderRadius: round.pill,
-    borderWidth: 1,
-    borderColor: night.line,
-    backgroundColor: night.surface,
-  },
-  moodChipActive: { backgroundColor: night.accent, borderColor: night.accent },
-  // lineHeight 없이 가로 ScrollView 안에 두면 Pretendard 글리프 위아래가 잘린다(시뮬 확인).
-  moodChipText: { color: night.text, fontSize: 14, lineHeight: 20, fontFamily: fonts.medium },
-  moodChipTextActive: { color: night.onAccent },
+  // flexShrink 0 필수 — 빠지면 세로 레이아웃에서 눌려 칩 위아래가 잘린다(시뮬 확인).
+  segmentScroll: { flexGrow: 0, flexShrink: 0, marginBottom: space.lg },
+  // flexGrow 1: 화면이 넉넉하면 필터 버튼을 오른쪽 끝으로 민다.
   segmentBar: {
+    flexGrow: 1,
     flexDirection: 'row',
+    alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.gutter,
-    marginBottom: space.lg,
   },
   segment: {
-    paddingVertical: space.sm,
+    minHeight: 34, // 필터 버튼(FilterTriggerRow)과 같은 높이
+    justifyContent: 'center',
     paddingHorizontal: space.md,
     borderRadius: round.pill,
     backgroundColor: night.surface,
@@ -361,7 +424,9 @@ const styles = StyleSheet.create({
     borderColor: night.line,
   },
   segmentActive: { backgroundColor: night.accent, borderColor: night.accent },
-  segmentText: { color: night.textDim, fontSize: 13, fontFamily: fonts.medium },
+  segmentText: { color: night.textDim, fontSize: 13, lineHeight: 18, fontFamily: fonts.medium },
+  // 한 줄 안에 들어가므로 FilterTriggerRow 자체 여백은 없애고 오른쪽 끝으로.
+  filterTrigger: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, marginLeft: 'auto' },
   segmentTextActive: { color: night.onAccent },
   // 카드 한 장 — 테두리 없이 사진의 둥근 모서리가 카드 모양이 된다(홈·매거진과 같은 말).
   // 홈과 같은 규칙 — 테두리·배경 없이 사진이 카드 모양을 만든다.

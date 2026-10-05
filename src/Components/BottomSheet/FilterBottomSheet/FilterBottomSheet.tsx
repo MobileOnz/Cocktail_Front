@@ -3,12 +3,13 @@ import {
   StyleSheet,
   Text,
   View,
-  TouchableOpacity,
   Pressable,
 } from 'react-native';
 
 import { FilterState, useFilterBottomSheetViewModel } from './FilterBottomSheetViewModel';
 import { colors } from '../../../lib/theme';
+// 태그 칩은 바 필터 시트와 같이 쓴다(생김새 동일 유지).
+import { FilterTag as Tag } from '../FilterSheetParts';
 import { heightPercentage } from '../../../assets/styles/FigmaScreen';
 
 
@@ -85,25 +86,6 @@ export const FilterBottomSheet = forwardRef<FilterBottomSheetRef, Props>(
         setter([...list, value]);
       }
     };
-
-    const Tag = ({
-      label,
-      selected,
-      onPress,
-    }: {
-      label: string;
-      selected: boolean;
-      onPress: () => void;
-    }) => (
-      <TouchableOpacity
-        style={[styles.tag, selected && styles.tagSelected]}
-        onPress={onPress}
-        activeOpacity={0.8}
-      >
-        <Text style={[styles.tagText, selected && styles.tagTextSelected]}>{label}</Text>
-      </TouchableOpacity>
-    );
-
 
     const Radio = ({
       label,
