@@ -15,5 +15,11 @@
  * 되돌릴 때 또 달라진다. 자리는 지키고 내용만 바꾼다.
  *
  * 되돌릴 때: 이 값을 true 로 바꾸면 BarListScreen 이 그대로 돌아온다.
+ *
+ * 2026-10-05: false 고정 → __DEV__.
+ *   가이드·바 탭 1차 계약(.workbench/contract_guide_bar_2026_10_05.md)을 로컬에서
+ *   개발·확인하려면 Debug 빌드에서는 바 탭이 열려 있어야 한다. 반면 Release 빌드
+ *   (TestFlight·Firebase QA·스토어)는 데이터가 아직 실서비스 수준이 아니므로
+ *   계속 '준비 중'이다. __DEV__ 는 Metro 번들 기준이라 Release 에서는 항상 false 다.
  */
-export const BAR_TAB_ENABLED = false;
+export const BAR_TAB_ENABLED = __DEV__;
