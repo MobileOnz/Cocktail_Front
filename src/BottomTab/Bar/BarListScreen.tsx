@@ -326,7 +326,7 @@ const BarListScreen: React.FC = () => {
                   {/* 가맹점 = QR 로 바 단톡에 들어갈 수 있는 곳. 필드가 없으면(false/undefined) 안 그린다. */}
                   {item.isPartner === true && (
                     <View style={styles.partnerBadge}>
-                      <Text style={styles.partnerBadgeText}>QR 단톡</Text>
+                      <Text style={styles.partnerBadgeText}>ONZ 파트너</Text>
                     </View>
                   )}
                 </View>

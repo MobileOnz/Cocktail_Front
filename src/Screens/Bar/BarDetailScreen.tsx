@@ -2,7 +2,7 @@
 //
 // 바 상세 화면.
 //   사진 → 이름 · 한 줄 소개 · 무드/스타일 칩 · 설명 · 주소/전화
-//   → 방문 체크 · (가맹점이면) QR 단톡
+//   → 방문 체크 · (ONZ 파트너면) QR 대화방
 //   → 대표 한 잔 · 시그니처 칵테일 · 이 바의 이야기 · 정보 · 바텐더 · 이 바가 나온 글
 //
 // 계약(contract_guide_bar_2026_10_05)의 새 필드는 백엔드가 동시에 구현 중이라 아직 안 올 수 있다.
@@ -187,7 +187,7 @@ const BarDetailScreen: React.FC = () => {
             <Text style={styles.name} {...koreanBreak}>{bar.nameKo}</Text>
             {bar.isPartner === true && (
               <View style={styles.partnerBadge}>
-                <Text style={styles.partnerBadgeText}>QR 단톡</Text>
+                <Text style={styles.partnerBadgeText}>ONZ 파트너</Text>
               </View>
             )}
           </View>
@@ -241,13 +241,13 @@ const BarDetailScreen: React.FC = () => {
                 <Text style={[styles.actionText, styles.primaryText]}>메뉴 보기</Text>
               </TouchableOpacity>
             )}
-            {/* QR 단톡은 가맹점에서만 열린다. isPartner 가 오지 않으면(구 백엔드) 숨긴다. */}
+            {/* QR 대화방은 ONZ 파트너에서만 열린다. isPartner 가 오지 않으면(구 백엔드) 숨긴다. */}
             {bar.isPartner === true && (
               <TouchableOpacity
                 style={[styles.actionBtn, styles.primaryBtn]}
                 onPress={openChat}
                 accessibilityRole="button">
-                <Text style={[styles.actionText, styles.primaryText]}>QR 단톡 입장</Text>
+                <Text style={[styles.actionText, styles.primaryText]}>QR로 대화방 입장</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -308,7 +308,7 @@ const BarDetailScreen: React.FC = () => {
               ))}
               {soloFriendly && (
                 <View style={[styles.chip, styles.soloChip]}>
-                  <Text style={styles.soloChipText}>혼술 환영</Text>
+                  <Text style={styles.soloChipText}>1인석 있음</Text>
                 </View>
               )}
             </View>

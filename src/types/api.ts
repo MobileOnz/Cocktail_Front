@@ -55,8 +55,8 @@ export type MagazineCategoryCode = 'STORY' | 'BAR_STORY' | 'BAR_PICK' | 'NEWS' |
 
 export const MAGAZINE_CATEGORY_LABELS: Record<MagazineCategoryCode, string> = {
   STORY: '스토리',
-  BAR_STORY: '바 이야기',
-  BAR_PICK: '바 소개',
+  BAR_STORY: '바텐더 노트',
+  BAR_PICK: '탐방기',
   NEWS: '뉴스',
   GUIDE: '가이드',
 };
@@ -204,7 +204,7 @@ export interface BarListItem {
   tagline?: string | null;
   /** 예: "칵테일 1.8~2.4만원" */
   priceBand?: string | null;
-  /** 가맹점(QR 단톡 가능) 여부 */
+  /** ONZ 파트너(가맹점, QR 대화방 가능) 여부 */
   isPartner?: boolean | null;
 }
 
