@@ -167,12 +167,34 @@ const NewsScreen = () => {
     fetchPage,
   ]);
 
+  // 태그 칩은 '지금 고른 카테고리'의 발행분에 실제로 붙은 태그만 보여준다.
+  // 예전엔 화면을 열 때 전체 태그를 한 번만 받아서, 어떤 카테고리를 골라도 같은 칩(#클래식·#입문…)이 떠 있었다.
+  // 카테고리를 바꾸면 이전 카테고리의 태그 선택은 풀어 준다 — 새 목록에 없는 태그로 걸러 빈 화면이 되는 걸 막는다.
+  const firstTagLoad = useRef(true);
   useEffect(() => {
+    let alive = true;
+    if (!firstTagLoad.current) {
+      setSelectedTag(null);
+    }
+    firstTagLoad.current = false;
     instance
-      .get('/api/v2/magazine/tags')
-      .then(res => setTags(unwrap<string[]>(res) ?? []))
-      .catch(() => setTags([])); // 태그는 부가 기능이다. 실패해도 목록은 보여야 한다.
-  }, []);
+      .get('/api/v2/magazine/tags', {
+        params: selectedCategory === 'ALL' ? undefined : {category: selectedCategory},
+      })
+      .then(res => {
+        if (alive) {
+          setTags(unwrap<string[]>(res) ?? []);
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setTags([]); // 태그는 부가 기능이다. 실패해도 목록은 보여야 한다.
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selectedCategory]);
 
   // 상세에서 태그를 눌러 들어오면 그 태그로 걸러 보여준다.
   // 파라미터가 '새로 온 값'일 때만 반영한다 — selectedTag 를 의존성에 넣으면
