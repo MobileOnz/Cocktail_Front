@@ -44,6 +44,19 @@ export interface NewsFeedResponse {
   nextCursor: string | null;
 }
 
+/* ── 매거진 카테고리 (contract_guide_bar_2026_10_05) ──
+ * 목록 GET /api/v2/magazine?category=<코드>. 카드의 category 에 코드, categoryLabel 에
+ * subcategory(칩 라벨)가 온다 — categoryLabel 이 비어 있을 때만 아래 라벨로 대신한다. */
+export type MagazineCategoryCode = 'STORY' | 'BAR_STORY' | 'BAR_PICK' | 'NEWS' | 'GUIDE';
+
+export const MAGAZINE_CATEGORY_LABELS: Record<MagazineCategoryCode, string> = {
+  STORY: '스토리',
+  BAR_STORY: '바 이야기',
+  BAR_PICK: '바 소개',
+  NEWS: '뉴스',
+  GUIDE: '가이드',
+};
+
 /* ── 매거진(블록형 콘텐츠) ──
  * 목록 GET /api/v2/magazine 은 NewsFeedResponse 와 동일 형태({items,nextCursor}),
  * items 는 NewsCard 와 필드 호환(imageUrl/categoryLabel/source). 목록은 별도 타입 불필요.
@@ -70,6 +83,15 @@ export type MagazineBlock =
       image?: string;
       cocktail_id?: number | null;
       specs?: CocktailSpecRow[];
+    }
+  | {
+      /** 매거진 글 안의 바 카드. 누르면 BarDetailScreen { slug: bar_slug }. */
+      type: 'bar_card';
+      bar_slug?: string;
+      name?: string;
+      tagline?: string | null;
+      image?: string | null;
+      area?: string | null;
     }
   // 미지원 타입은 렌더러가 스킵한다.
   | { type: string; [key: string]: unknown };
@@ -152,4 +174,74 @@ export interface MainResponse {
   hero: Hero | null;
   feed: FeedItem[];
   nextCursor: string | null;
+}
+
+/* ── 바 (contract_guide_bar_2026_10_05) ──
+ * 계약의 새 필드는 백엔드가 동시에 구현 중이라 아직 안 올 수 있다 → 전부 optional.
+ * 화면은 키가 없거나 null 이어도 해당 줄/섹션을 그리지 않을 뿐 깨지지 않아야 한다. */
+
+/** GET /api/v2/bars , /api/v2/bars/nearby → data[] */
+export interface BarListItem {
+  id: number;
+  slug: string;
+  nameKo: string;
+  nameEn?: string | null;
+  heroImage?: string | null;
+  address?: string | null;
+  status?: string;
+  distanceKm?: number;
+  featuredWeight?: number;
+  updatedAt?: string;
+  /** 무드 태그. 예: ["조용한 대화","혼술","데이트"] */
+  moods?: string[] | null;
+  /** 스타일 태그. 예: ["클래식","시그니처","하이볼"] */
+  styles?: string[] | null;
+  /** 한 줄 소개. 예: "막차를 놓친 밤의 정류장" */
+  tagline?: string | null;
+  /** 예: "칵테일 1.8~2.4만원" */
+  priceBand?: string | null;
+  /** 가맹점(QR 단톡 가능) 여부 */
+  isPartner?: boolean | null;
+}
+
+export interface BarRelatedArticle {
+  id: number;
+  title: string;
+  thumbnail: string | null;
+  categoryLabel: string | null;
+}
+
+/** GET /api/v2/bars/{slug} → data */
+export interface BarDetail extends BarListItem {
+  address?: string | null;
+  lat?: number;
+  lng?: number;
+  phone?: string | null;
+  description?: string | null;
+  hours?: unknown;
+  signatureCocktails?: Array<{ id: number; name: string; image: string | null }> | null;
+  isVisited?: boolean;
+  openedYear?: number | null;
+  /** 이름 유래·역사 문단. 여러 문단이면 \n\n */
+  heritage?: string | null;
+  /** 대표 한 잔 이름 */
+  signature?: string | null;
+  soloFriendly?: boolean | null;
+  /** 예: "바 8석 · 테이블 2개" */
+  seating?: string | null;
+  /** 예: "차범규 · 경력 12년" */
+  bartender?: string | null;
+  /** 이 바를 bar_card 블록으로 다룬 매거진 글 */
+  relatedArticles?: BarRelatedArticle[] | null;
+}
+
+export interface BarTagCount {
+  name: string;
+  count: number;
+}
+
+/** GET /api/v2/bars/moods → data (칩 재료, count 내림차순) */
+export interface BarMoodsResponse {
+  moods: BarTagCount[];
+  styles: BarTagCount[];
 }
