@@ -22,8 +22,12 @@ export interface NewsCard {
   title: string;
   summary: string | null;
   category: NewsCategoryCode | string;
-  /** 서버가 내려주는 한국어 라벨. 프론트에서 매핑하지 말 것. */
-  categoryLabel: string;
+  /**
+   * 서버가 내려주는 한국어 라벨(매거진은 subcategory). 프론트에서 매핑하지 말 것.
+   * 단, 매거진 새 카테고리 글은 subcategory 가 비어 null 일 수 있다 → 그때만
+   * MAGAZINE_CATEGORY_LABELS 로 대신한다(NewsScreen.cardLabel).
+   */
+  categoryLabel: string | null;
   imageUrl: string | null;
   source: string | null;
   sourceUrl: string | null;
