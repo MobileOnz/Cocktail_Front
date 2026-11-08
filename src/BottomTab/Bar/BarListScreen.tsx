@@ -22,7 +22,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTabBarSpace, getFloatingTabBarStyle } from '../../lib/layout';
 import { fonts, night, space, round, koreanBreak } from '../../lib/theme';
 import RemoteImage from '../../Components/common/RemoteImage';
@@ -115,6 +115,15 @@ const BarListScreen: React.FC = () => {
   const filterCount = countBarFilters(filter);
   const sheetRef = useRef<OpenBottomSheetHandle>(null);
   const barFilterRef = useRef<BarFilterBottomSheetRef>(null);
+  // 홈 '오늘 밤'의 무드 칩으로 들어오면 그 무드 하나로 필터를 새로 건다(이전 조건은 지운다).
+  const route = useRoute<any>();
+  const moodParam: string | undefined = route.params?.mood;
+  useEffect(() => {
+    if (moodParam) {
+      setFilter({ ...EMPTY_BAR_FILTER, mood: moodParam });
+      navigation.setParams({ mood: undefined });
+    }
+  }, [moodParam, navigation]);
   // 정렬/필터를 빠르게 바꾸면 이전 요청 응답이 늦게 도착해 목록을 덮는다. 세대 번호로 버린다.
   const generation = useRef(0);
 
