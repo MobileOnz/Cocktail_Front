@@ -6,7 +6,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../Navigation/Navigation';
 import MyPageViewModel from './MyPageViewModel';
 import { User } from '../../model/domain/User';
-import { BAR_TAB_ENABLED } from '../../lib/flags';
+import { useBarTabEnabled } from '../../lib/flags';
 // import WithdrawBottomSheet from '../BottomSheet/WithdrawBottomSheet';
 import SignOutModal from '../../Components/SignOutModal';
 import WithdrawConfirmModal from '../../Components/WithdrawConfirmModal';
@@ -26,6 +26,7 @@ const ANDROID_PACKAGE_NAME = 'com.cocktail_front';
 type NavigationProp = StackNavigationProp<RootStackParamList>;
 
 const MyPageScreen = () => {
+  const barTabEnabled = useBarTabEnabled();
   const navigation = useNavigation<NavigationProp>();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const { showToast } = useToast();
@@ -248,7 +249,7 @@ const MyPageScreen = () => {
 
               {/* VisitedBarsScreen 의 유일한 진입점. 라우트만 등록돼 있고 호출부가 없어 도달 불가였다.
                   바 기능이 꺼져 있는 동안에는 이 줄도 감춘다(lib/flags.ts). */}
-              {BAR_TAB_ENABLED && (
+              {barTabEnabled && (
                 <TouchableOpacity
                   style={styles.cocktailBox}
                   onPress={() => {navigation.navigate('VisitedBarsScreen' as never)}}
@@ -256,6 +257,16 @@ const MyPageScreen = () => {
                   accessibilityLabel="방문한 바 보기"
                 >
                   <Text style={styles.cocktailBoxText}>방문한 바</Text>
+                </TouchableOpacity>
+              )}
+              {barTabEnabled && (
+                <TouchableOpacity
+                  style={styles.cocktailBox}
+                  onPress={() => {navigation.navigate('MyDrinkLogs' as never)}}
+                  accessibilityRole="button"
+                  accessibilityLabel="나의 잔 기록 보기"
+                >
+                  <Text style={styles.cocktailBoxText}>나의 잔 기록</Text>
                 </TouchableOpacity>
               )}
             </>

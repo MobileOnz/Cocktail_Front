@@ -14,6 +14,7 @@ import DeviceInfo from 'react-native-device-info';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {API_BASE_URL} from '@env';
 import type {Envelope} from './api';
+import {applyServerFlags} from './flags';
 
 const BASE_URL = API_BASE_URL || 'http://onz-cocktail.kr/onz';
 const DISMISSED_KEY = 'appUpdate.dismissedVersion';
@@ -23,6 +24,8 @@ export interface AppVersionInfo {
   latestVersion: string;
   minVersion: string;
   storeUrl: string;
+  /** 바 탭 공개 스위치. 옛 서버는 보내지 않는다. */
+  barTabEnabled?: boolean;
 }
 
 export type UpdateCheck =
@@ -67,6 +70,7 @@ export async function checkAppUpdate(): Promise<UpdateCheck> {
     if (res.data?.code !== 1 || !res.data.data) {
       return {kind: 'none'};
     }
+    applyServerFlags(res.data.data);
     const dismissed = await AsyncStorage.getItem(DISMISSED_KEY).catch(() => null);
     return decideUpdate(DeviceInfo.getVersion(), res.data.data, dismissed);
   } catch {

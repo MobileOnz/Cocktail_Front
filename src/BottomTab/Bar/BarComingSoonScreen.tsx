@@ -1,5 +1,5 @@
 // BarComingSoonScreen.tsx
-// 바 탭이 꺼져 있는 동안(flags.BAR_TAB_ENABLED === false) 그 자리에 서는 화면.
+// 바 탭이 꺼져 있는 동안(lib/flags.ts 의 useBarTabEnabled() === false, 서버 스위치) 그 자리에 서는 화면.
 //
 // 빈 화면이나 "곧 만나요" 한 줄로 끝내지 않는다. 지금 없는 이유를 말하고,
 // 온 사람이 할 수 있는 다음 행동을 하나 준다 — 막다른 길을 만들지 않는다.

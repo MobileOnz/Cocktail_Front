@@ -1,25 +1,69 @@
 // flags.ts — 빌드에 포함은 되어 있으나 아직 내보내지 않는 기능의 스위치.
 //
-// 코드를 지웠다 되살리는 대신 여기 한 줄로 켜고 끈다. 껐을 때 무엇이 보이는지도
+// 코드를 지웠다 되살리는 대신 여기서 켜고 끈다. 껐을 때 무엇이 보이는지도
 // 함께 정해 둔다 — 꺼진 기능이 빈 화면이나 에러로 새어 나가지 않게 하려는 것이다.
+
+import {useSyncExternalStore} from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
  * 바 탭.
  *
- * 앱스토어 심사에 올리는 시점에 바 데이터가 아직 실서비스 수준이 아니다.
- * 목록·상세·QR·채팅 화면은 전부 살아 있지만, 준비되지 않은 가게 정보를
- * 심사자와 초기 사용자에게 먼저 보이게 하고 싶지 않다.
- *
  * false 인 동안 탭은 사라지지 않고 '준비 중' 화면을 그린다. 탭 자체를 숨기면
- * 하단 탭이 4개에서 3개로 줄어 레이아웃이 통째로 달라지고, 다음 빌드에서
- * 되돌릴 때 또 달라진다. 자리는 지키고 내용만 바꾼다.
+ * 하단 탭이 4개에서 3개로 줄어 레이아웃이 통째로 달라진다. 자리는 지키고 내용만 바꾼다.
  *
- * 되돌릴 때: 이 값을 true 로 바꾸면 BarListScreen 이 그대로 돌아온다.
- *
- * 2026-10-05: false 고정 → __DEV__.
- *   가이드·바 탭 1차 계약(.workbench/contract_guide_bar_2026_10_05.md)을 로컬에서
- *   개발·확인하려면 Debug 빌드에서는 바 탭이 열려 있어야 한다. 반면 Release 빌드
- *   (TestFlight·Firebase QA·스토어)는 데이터가 아직 실서비스 수준이 아니므로
- *   계속 '준비 중'이다. __DEV__ 는 Metro 번들 기준이라 Release 에서는 항상 false 다.
+ * 값의 출처 (2026-11-08~):
+ *   서버 GET /api/v2/app/version 의 barTabEnabled (서버 env ONZ_BAR_TAB_ENABLED).
+ *   바 데이터가 실서비스 수준이 되면 서버에서 켠다 — 앱 재심사가 필요 없다.
+ *   받은 값은 AsyncStorage 에 캐시해 다음 실행의 첫 화면부터 쓴다.
+ *   한 번도 받은 적이 없으면(첫 실행·오프라인·옛 서버) false.
+ *   Debug 빌드(__DEV__)는 개발용으로 항상 켜 둔다.
  */
-export const BAR_TAB_ENABLED = __DEV__;
+const STORAGE_KEY = 'flags.barTabEnabled';
+
+let barTabEnabled = __DEV__;
+const listeners = new Set<() => void>();
+
+function setBarTab(next: boolean) {
+  if (__DEV__ || next === barTabEnabled) {
+    return;
+  }
+  barTabEnabled = next;
+  listeners.forEach(l => l());
+}
+
+/** 앱 시작 시 한 번. 지난 실행에서 받아 둔 값을 복원한다. */
+export function hydrateFlags(): void {
+  AsyncStorage.getItem(STORAGE_KEY)
+    .then(v => {
+      if (v !== null) {
+        setBarTab(v === 'true');
+      }
+    })
+    .catch(() => {});
+}
+
+/** 서버에서 받은 값을 반영하고 캐시한다. 값이 없으면(옛 서버) 건드리지 않는다. */
+export function applyServerFlags(flags: {barTabEnabled?: unknown}): void {
+  if (typeof flags.barTabEnabled !== 'boolean') {
+    return;
+  }
+  setBarTab(flags.barTabEnabled);
+  AsyncStorage.setItem(STORAGE_KEY, String(flags.barTabEnabled)).catch(() => {});
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+/** 컴포넌트 밖에서 읽을 때. */
+export function getBarTabEnabled(): boolean {
+  return barTabEnabled;
+}
+
+export function useBarTabEnabled(): boolean {
+  return useSyncExternalStore(subscribe, getBarTabEnabled);
+}

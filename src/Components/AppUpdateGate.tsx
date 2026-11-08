@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {AppState, Linking, Modal, Pressable, StyleSheet, Text, View} from 'react-native';
 import {checkAppUpdate, dismissUpdateNotice, type UpdateCheck} from '../lib/appUpdate';
+import {hydrateFlags} from '../lib/flags';
 import {fonts, koreanBreak, night, round, space} from '../lib/theme';
 
 /**
@@ -15,6 +16,8 @@ export default function AppUpdateGate() {
   }, []);
 
   useEffect(() => {
+    // 버전 확인 응답에 기능 스위치(바 탭)가 실려 온다. 응답 전에는 지난번 값을 쓴다.
+    hydrateFlags();
     run();
     const sub = AppState.addEventListener('change', s => {
       if (s === 'active') {
