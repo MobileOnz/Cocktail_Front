@@ -237,6 +237,14 @@ export interface BarDetail extends BarListItem {
   bartender?: string | null;
   /** 이 바를 bar_card 블록으로 다룬 매거진 글 */
   relatedArticles?: BarRelatedArticle[] | null;
+  /** 동네 이름. 예: "을지로" */
+  area?: string | null;
+  /** 가게 공지(임시 휴무 등). 있으면 상단 배너로 띄운다. */
+  notice?: string | null;
+  /** 이 바에서 기록된 공개 잔 수 */
+  drinkCount?: number;
+  /** 공유용 웹 주소 */
+  shareUrl?: string;
 }
 
 export interface BarTagCount {
@@ -248,4 +256,45 @@ export interface BarTagCount {
 export interface BarMoodsResponse {
   moods: BarTagCount[];
   styles: BarTagCount[];
+}
+
+/* ── 마신 잔 기록 (drink log) ── */
+
+/** 마신 잔 한 건. GET /api/v2/me/drink-logs, /api/v2/bars/{slug}/drinks 의 원소. */
+export interface DrinkLog {
+  id: number;
+  barSlug: string | null;
+  barName: string | null;
+  cocktailId: number | null;
+  /** 목록에 있는 칵테일이면 그 이름, 직접 입력이면 customName */
+  cocktailName: string;
+  cocktailImage: string | null;
+  /** 1..5. 별점 없이 남길 수 있다 */
+  rating: number | null;
+  photoUrl: string | null;
+  memo: string | null;
+  /** QR 방문 세션 중에 남긴 기록 */
+  verified: boolean;
+  /** 내가 쓴 기록인지 (삭제 가능 여부) */
+  mine: boolean;
+  /** ISO */
+  createdAt: string;
+}
+
+/** POST /api/v2/drink-logs body. cocktailId 나 customName 중 하나는 있어야 한다. */
+export interface DrinkLogCreateRequest {
+  barSlug?: string;
+  cocktailId?: number;
+  customName?: string;
+  rating?: number;
+  photoUrl?: string;
+  /** ≤200자 */
+  memo?: string;
+}
+
+/** GET /api/v2/me/drink-logs → data */
+export interface DrinkLogPage {
+  items: DrinkLog[];
+  nextCursor: number | null;
+  total: number;
 }

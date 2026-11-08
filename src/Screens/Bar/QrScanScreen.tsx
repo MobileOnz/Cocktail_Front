@@ -185,10 +185,12 @@ const QrScanScreen = () => {
             slug,
             barName,
             notice: '위치 정확도가 낮아 가격은 아직 볼 수 없어요. 매장 안에서 다시 시도해주세요.',
+            promptDrinkLog: true,
           });
           return;
         }
-        navigation.replace('BarMenuScreen', { slug, barName });
+        // 방문이 확인된 순간이 잔을 남기기 가장 좋은 때다 → 메뉴판 위에 기록 권유를 띄운다(막지 않음).
+        navigation.replace('BarMenuScreen', { slug, barName, promptDrinkLog: true });
       } catch (e) {
         if (!mounted.current) { return; }
         handled.current = false;

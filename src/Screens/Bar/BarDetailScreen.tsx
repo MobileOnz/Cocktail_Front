@@ -2,7 +2,7 @@
 //
 // 바 상세 화면.
 //   사진 → 이름 · 한 줄 소개 · 무드/스타일 칩 · 설명 · 주소/전화
-//   → 방문 체크 · (ONZ 파트너면) QR 대화방
+//   → 공지(조용한 인셋) · 잔 기록(유일한 주 버튼) · 가봤어요/공유 한 줄 · (ONZ 파트너면) 바 단톡방
 //   → 대표 한 잔 · 시그니처 칵테일 · 이 바의 이야기 · 정보 · 바텐더 · 이 바가 나온 글
 //
 // 계약(contract_guide_bar_2026_10_05)의 새 필드는 백엔드가 동시에 구현 중이라 아직 안 올 수 있다.
@@ -11,7 +11,7 @@
 // 팔레트: 목록(BarListScreen)이 night 로 넘어갔는데 상세만 라이트(bar)여서 목록 → 상세로
 // 들어갈 때 화면이 하얗게 튀었다. 같은 night 토큰으로 맞춘다.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -21,14 +21,18 @@ import {
   ActivityIndicator,
   Alert,
   StatusBar,
+  Share,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import instance from '../../tokenRequest/axios_interceptor';
 import RemoteImage from '../../Components/common/RemoteImage';
 import { card, fonts, koreanBreak, night, round, space } from '../../lib/theme';
 import { ensureLoggedIn, isAuthError, promptLogin } from '../../lib/auth';
-import type { BarDetail, BarRelatedArticle } from '../../types/api';
+import type { BarDetail, BarRelatedArticle, DrinkLog } from '../../types/api';
+import DrinkLogCard from '../../Components/drink/DrinkLogCard';
+import { useDrinkLogActions } from '../../Components/drink/useDrinkLogActions';
+import { fetchBarDrinks } from '../../services/drinkLogApi';
 
 /**
  * 메뉴판 진입 노출 여부.
@@ -74,6 +78,46 @@ const BarDetailScreen: React.FC = () => {
   useEffect(() => {
     fetchBar();
   }, [fetchBar]);
+
+  // 여기서 마신 잔. 기록 화면에서 돌아오면 방금 남긴 잔이 보여야 하므로 포커스마다 다시 받는다.
+  // 실패해도 상세 본문은 그대로 — 이 섹션만 빈 상태로 남는다.
+  const [drinks, setDrinks] = useState<DrinkLog[] | null>(null);
+  // 가로 목록은 최신순이라, 기록하고 돌아왔을 때 스크롤이 중간에 있으면 새 카드가 안 보인다.
+  const drinksScrollRef = useRef<ScrollView>(null);
+  // 상세의 drinkCount 는 화면을 처음 열 때 값이라, 기록하고 돌아오면 다시 받은 목록 길이가 더 클 수 있다.
+  const drinkTotal = Math.max(bar?.drinkCount ?? 0, drinks?.length ?? 0);
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      fetchBarDrinks(slug)
+        .then(d => {
+          if (!alive) {return;}
+          setDrinks(d);
+          drinksScrollRef.current?.scrollTo({ x: 0, animated: false });
+        })
+        .catch(() => { if (alive) { setDrinks(prev => prev ?? []); } });
+      return () => { alive = false; };
+    }, [slug]),
+  );
+  const onDrinkDeleted = useCallback((id: number) => {
+    setDrinks(prev => (prev ? prev.filter(d => d.id !== id) : prev));
+  }, []);
+  // 차단하면 같은 작성자의 다른 기록도 빠져야 한다 → 서버에서 다시 받는다.
+  const reloadDrinks = useCallback(() => {
+    fetchBarDrinks(slug).then(setDrinks).catch(() => {});
+  }, [slug]);
+  const openDrinkMore = useDrinkLogActions(navigation, onDrinkDeleted, reloadDrinks);
+
+  const logDrink = async () => {
+    if (!bar) {return;}
+    if (!(await ensureLoggedIn(navigation, '잔을 기록하려면 로그인해주세요.'))) {return;}
+    navigation.navigate('DrinkLogCreate', { barSlug: bar.slug, barName: bar.nameKo });
+  };
+
+  const share = () => {
+    if (!bar?.shareUrl) {return;}
+    Share.share({ message: `${bar.nameKo} — ONZ에서 보기 ${bar.shareUrl}` }).catch(() => {});
+  };
 
   const toggleVisit = async () => {
     if (!bar || visiting) {return;}
@@ -225,16 +269,44 @@ const BarDetailScreen: React.FC = () => {
             </View>
           ) : null}
 
+          {/* 공지는 히어로 위에 두면 시스템 경고처럼 읽혔다 → 가게 소개 뒤 조용한 인셋 메모로. */}
+          {bar.notice ? (
+            <View style={styles.notice}>
+              <Text style={styles.noticeLabel}>공지</Text>
+              <Text style={styles.noticeText} {...koreanBreak}>{bar.notice}</Text>
+            </View>
+          ) : null}
+
+          {/* 채움 액센트는 '잔 기록' 하나뿐. 방문·공유는 한 줄짜리 보조 버튼으로 내린다. */}
           <View style={styles.actions}>
             <TouchableOpacity
-              style={[styles.actionBtn, bar.isVisited && styles.actionBtnActive]}
-              onPress={toggleVisit}
-              disabled={visiting}
+              style={[styles.actionBtn, styles.primaryBtn]}
+              onPress={logDrink}
               accessibilityRole="button">
-              <Text style={[styles.actionText, bar.isVisited && styles.actionTextActive]}>
-                {bar.isVisited ? '✓ 방문함' : '방문 체크'}
-              </Text>
+              <Text style={[styles.actionText, styles.primaryText]}>오늘 마신 잔 기록</Text>
             </TouchableOpacity>
+            <View style={styles.secondaryRow}>
+              <TouchableOpacity
+                style={[styles.compactBtn, bar.isVisited && styles.compactBtnActive]}
+                onPress={toggleVisit}
+                disabled={visiting}
+                accessibilityRole="button"
+                accessibilityState={{ selected: bar.isVisited === true, busy: visiting }}
+                accessibilityLabel={bar.isVisited ? '가봤어요, 선택됨' : '가봤어요'}>
+                <Text style={[styles.compactText, bar.isVisited && styles.actionTextActive]}>
+                  {bar.isVisited ? '가봤어요 ✓' : '가봤어요'}
+                </Text>
+              </TouchableOpacity>
+              {bar.shareUrl ? (
+                <TouchableOpacity
+                  style={styles.compactBtn}
+                  onPress={share}
+                  accessibilityRole="button"
+                  accessibilityLabel="공유하기">
+                  <Text style={styles.compactText}>공유</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
             {/* 메뉴판 업로드를 하지 않기로 해(2026-10-05) 진입만 숨긴다. SHOW_MENU_ENTRY 참고. */}
             {SHOW_MENU_ENTRY && (
               <TouchableOpacity style={[styles.actionBtn, styles.primaryBtn]} onPress={openMenu}>
@@ -243,12 +315,16 @@ const BarDetailScreen: React.FC = () => {
             )}
             {/* QR 대화방은 ONZ 파트너에서만 열린다. isPartner 가 오지 않으면(구 백엔드) 숨긴다. */}
             {bar.isPartner === true && (
-              <TouchableOpacity
-                style={[styles.actionBtn, styles.primaryBtn]}
-                onPress={openChat}
-                accessibilityRole="button">
-                <Text style={[styles.actionText, styles.primaryText]}>QR로 대화방 입장</Text>
-              </TouchableOpacity>
+              <View style={styles.chatEntry}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, styles.outlineBtn]}
+                  onPress={openChat}
+                  accessibilityRole="button"
+                  accessibilityHint="매장 QR을 찍으면 열려요">
+                  <Text style={[styles.actionText, styles.actionTextActive]}>바 단톡방 들어가기</Text>
+                </TouchableOpacity>
+                <Text style={styles.chatHint} {...koreanBreak}>매장 QR을 찍으면 열려요</Text>
+              </View>
             )}
           </View>
 
@@ -322,6 +398,28 @@ const BarDetailScreen: React.FC = () => {
           ) : null}
         </View>
 
+        {/* 여기서 마신 잔. 응답 전(null)에는 자리만 비워 두고, 받은 뒤 0건이면 첫 잔을 권한다. */}
+        {drinks !== null && (
+          <View style={styles.articlesSection}>
+            <Text style={[styles.sectionTitle, styles.gutter]}>
+              여기서 마신 잔{drinkTotal > 0 ? ` ${drinkTotal}` : ''}
+            </Text>
+            {drinks.length === 0 ? (
+              <TouchableOpacity style={[styles.gutter, styles.drinkEmpty]} onPress={logDrink} accessibilityRole="button">
+                <Text style={styles.drinkEmptyText} {...koreanBreak}>아직 기록이 없어요. 첫 잔을 남겨보세요</Text>
+              </TouchableOpacity>
+            ) : (
+              <ScrollView
+                ref={drinksScrollRef}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={[styles.gutter, { gap: card.gap }]}>
+                {drinks.map(d => <DrinkLogCard key={d.id} log={d} onMore={openDrinkMore} />)}
+              </ScrollView>
+            )}
+          </View>
+        )}
+
         {/* 가로 스크롤은 좌우 여백 밖까지 흘러야 자연스럽다 → body 패딩 밖에 둔다. */}
         {articles.length > 0 && (
           <View style={styles.articlesSection}>
@@ -365,7 +463,25 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: night.ink },
   center: { alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: night.textFaint, fontFamily: fonts.regular, fontSize: 14 },
-  header: { paddingHorizontal: space.lg, paddingTop: space.md },
+  header: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  // 경고 박스가 아니라 본문 옆 메모. 면을 깔지 않고 왼쪽 가는 선만 둔다.
+  notice: {
+    marginTop: space.xl,
+    paddingLeft: space.md,
+    paddingVertical: space.xs,
+    borderLeftWidth: 2,
+    borderLeftColor: night.line,
+  },
+  noticeLabel: { color: night.textFaint, fontFamily: fonts.medium, fontSize: 12, marginBottom: 2 },
+  noticeText: { color: night.textDim, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 },
+  drinkEmpty: { paddingVertical: space.md },
+  drinkEmptyText: { color: night.textFaint, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 },
   backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   backText: { color: night.text, fontSize: 20 },
   hero: { width: '100%', height: 220, backgroundColor: night.surfaceHigh },
@@ -419,11 +535,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: night.line,
   },
-  actionBtnActive: { borderColor: night.accent },
   actionText: { color: night.text, fontSize: 15, fontFamily: fonts.medium },
   actionTextActive: { color: night.accent },
   primaryBtn: { backgroundColor: night.accent, borderColor: night.accent },
   primaryText: { color: night.onAccent },
+  outlineBtn: { backgroundColor: night.ink, borderColor: night.accent },
+  secondaryRow: { flexDirection: 'row', gap: space.sm },
+  compactBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: round.sm,
+    backgroundColor: night.surface,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: night.line,
+  },
+  compactBtnActive: { borderColor: night.accent },
+  compactText: { color: night.text, fontSize: 14, fontFamily: fonts.medium },
+  chatEntry: { marginTop: space.md },
+  chatHint: {
+    color: night.textFaint,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: space.xs,
+  },
 
   section: { marginTop: space.xxl },
   sectionTitle: { color: night.text, fontSize: 17, fontFamily: fonts.semibold, marginBottom: space.md },

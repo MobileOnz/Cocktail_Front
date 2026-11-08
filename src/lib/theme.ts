@@ -178,6 +178,12 @@ export const night = {
   onAccent: '#1A0B2E',
 
   danger: '#FF8A8A',
+
+  /**
+   * 떠 있는 탭바의 바탕(안드로이드 blur 근사 · iOS '투명도 줄이기' 대체).
+   * surface 를 94% 로 깐 값 — textDim 이 이 위에서 8:1 남짓이다.
+   */
+  tabBar: 'rgba(24, 17, 33, 0.94)',
 } as const;
 
 /**

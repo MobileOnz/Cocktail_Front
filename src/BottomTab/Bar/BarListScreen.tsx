@@ -196,6 +196,13 @@ const BarListScreen: React.FC = () => {
   };
 
   const clearFilter = useCallback(() => setFilter(EMPTY_BAR_FILTER), []);
+  // 칩의 × — 그 조건 하나만 푼다. mood/style 이 바뀌면 위 이펙트가 다시 조회한다.
+  const clearOne = useCallback((key: keyof BarFilter) => {
+    setFilter(prev => ({ ...prev, [key]: null }));
+  }, []);
+  const activeChips = (['mood', 'style'] as const)
+    .map(key => ({ key, label: filter[key] }))
+    .filter((c): c is { key: 'mood' | 'style'; label: string } => !!c.label);
 
   // 레시피북과 같은 처리: 시트가 떠 있는 동안 떠 있는 탭바를 숨기고(푸터 버튼을 가린다),
   // '적용하기' 없이 닫히면 시트 안 선택을 적용된 값으로 되돌린다.
@@ -244,7 +251,7 @@ const BarListScreen: React.FC = () => {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={styles.segmentScroll}
+        style={[styles.segmentScroll, activeChips.length > 0 && styles.segmentScrollTight]}
         contentContainerStyle={styles.segmentBar}>
         {SORTS.map(({ key, label }) => {
           const on = sort === key;
@@ -270,6 +277,24 @@ const BarListScreen: React.FC = () => {
           />
         )}
       </ScrollView>
+
+      {/* 시트 밖에서는 무엇이 걸려 있는지 보이지 않았다 → 적용된 조건만 작은 칩으로. 상시 칩 줄이 아니다. */}
+      {activeChips.length > 0 && (
+        <View style={styles.activeRow}>
+          {activeChips.map(c => (
+            <TouchableOpacity
+              key={c.key}
+              style={styles.activeChip}
+              onPress={() => clearOne(c.key)}
+              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+              accessibilityRole="button"
+              accessibilityLabel={`${c.label} 조건 해제`}>
+              <Text style={styles.activeChipText} numberOfLines={1}>{c.label}</Text>
+              <Text style={styles.activeChipX}>×</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
 
       {loading && bars.length === 0 ? (
         <SkeletonList count={5} variant="row" />
@@ -406,6 +431,28 @@ const styles = StyleSheet.create({
   },
   // flexShrink 0 필수 — 빠지면 세로 레이아웃에서 눌려 칩 위아래가 잘린다(시뮬 확인).
   segmentScroll: { flexGrow: 0, flexShrink: 0, marginBottom: space.lg },
+  segmentScrollTight: { marginBottom: space.sm },
+  activeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.sm,
+    paddingHorizontal: space.gutter,
+    marginBottom: space.lg,
+  },
+  activeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingLeft: space.md,
+    paddingRight: space.sm,
+    paddingVertical: space.xs,
+    borderRadius: round.pill,
+    backgroundColor: night.surface,
+    borderWidth: 1,
+    borderColor: night.accent,
+  },
+  activeChipText: { color: night.text, fontSize: 12, fontFamily: fonts.medium },
+  activeChipX: { color: night.textDim, fontSize: 14, lineHeight: 16, fontFamily: fonts.medium },
   // flexGrow 1: 화면이 넉넉하면 필터 버튼을 오른쪽 끝으로 민다.
   segmentBar: {
     flexGrow: 1,
