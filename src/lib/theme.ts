@@ -59,22 +59,21 @@ export const colors = {
  * QrScanScreen 은 여기 해당하지 않는다 — 카메라 뷰파인더라 검정 배경이 맞다.
  */
 export const bar = {
-  bg: '#FFFFFF',
-  surface: '#F8F9FA', // 입력창·배지·모달
-  surfaceHigh: '#F1F3F5', // 버블·버튼·이미지 플레이스홀더 (surface 보다 한 단 진하게)
-  surfaceActive: '#DEE2E6', // 비활성 버튼 등
-  border: '#EEEEEE',
-  borderStrong: '#E0E0E0',
-  text: '#1B1B1B',
-  textSecondary: '#616161',
-  // 흰 배경 3.32:1 / bgSubtle 3.15:1 로 WCAG AA(4.5:1) 미달이었다.
-  // 두 배경 모두 통과하는 값으로 올림 (흰 5.02:1 / bgSubtle 4.76:1).
-  textTertiary: '#697077',
-  textMuted: '#ADB5BD',
-  textOnLight: '#FFFFFF', // 채움 버튼(bar.text 배경) 위 텍스트
-  warning: '#A66A00', // 흰 배경에서 대비 확보 (다크의 #E0A341 는 흰 위에서 안 읽힌다)
-  success: '#1B9E4B',
-  overlay: 'rgba(0, 0, 0, 0.4)',
+  // 2026-11-15: 흰 바탕이던 단톡방만 다른 앱처럼 보였다 → 나머지 바 화면과 같은 밤색(night)으로.
+  bg: '#0D0812',
+  surface: '#181121', // 입력창·배지·모달
+  surfaceHigh: '#231A2F', // 남의 버블·버튼·이미지 자리
+  surfaceActive: '#2A2036', // 비활성 버튼 등
+  border: '#2A2036',
+  borderStrong: '#3A2E48',
+  text: '#F2EEF7',
+  textSecondary: '#B4A6C4',
+  textTertiary: '#8B7F9B',
+  textMuted: '#6E6380',
+  textOnLight: '#0D0812', // 채움 버튼·내 버블(bar.text 배경) 위 글자
+  warning: '#E9B872', // 황동 — 어두운 바탕에서 읽히는 경고색
+  success: '#7FD39B',
+  overlay: 'rgba(0, 0, 0, 0.6)',
 } as const;
 
 /**

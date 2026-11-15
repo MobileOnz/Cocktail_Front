@@ -36,6 +36,10 @@ import {syncSentryUser} from './src/tokenRequest/Token';
 // Navigation.tsx 의 NavigationContainer 가 onReady 에서 이 인테그레이션을 등록한다.
 // 이게 있어야 에러/트랜잭션에 화면 이름과 라우트 전환 브레드크럼이 붙는다.
 import {sentryNavigationIntegration} from './src/lib/sentryNavigation';
+import {registerBarSessions} from './src/services/registerBarSessions';
+
+// 단톡방이 QR·GPS 방문 세션을 보게 한다(services/registerBarSessions.ts).
+registerBarSessions();
 
 Sentry.init({
   dsn: 'https://423a7e335c9656b156b74f362b0fcdb0@o4512060957917184.ingest.us.sentry.io/4512060961259520',

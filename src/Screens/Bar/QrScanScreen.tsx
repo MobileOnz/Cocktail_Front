@@ -127,6 +127,9 @@ const QrScanScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<RootStackParamList, 'QrScanScreen'>>();
   const { slug, barName } = route.params;
+  // 매장 QR 링크({base}/v/{slug}?k=&s=)로 앱이 열렸으면 서명이 이미 손에 있다 → 찍지 않고 바로 인증한다.
+  const linkParams = route.params as { k?: string | number; s?: string };
+  const linkPayload = linkParams.k != null && linkParams.s ? `${slug}.${linkParams.k}.${linkParams.s}` : null;
 
   const [phase, setPhase] = useState<Phase>('permission');
   const [message, setMessage] = useState<string>('');
@@ -151,16 +154,17 @@ const QrScanScreen = () => {
       return;
     }
 
-    if (hasCamera) {
+    // 링크에 서명이 이미 있으면 찍을 게 없다 → 카메라 권한을 묻지 않는다.
+    if (hasCamera && !linkPayload) {
       const camOk = await ensureCameraPermission();
       if (!mounted.current) { return; }
       setCameraGranted(camOk);
       if (!camOk) {
-        setMessage('QR을 찍으려면 카메라 권한이 필요해요. 아래에 코드를 직접 입력할 수도 있어요.');
+        setMessage('QR을 찍으려면 카메라 권한이 필요해요. 매장 안이라면 위치만으로도 들어갈 수 있어요.');
       }
     }
     setPhase('scanning');
-  }, []);
+  }, [linkPayload]);
 
   useEffect(() => { bootstrap(); }, [bootstrap]);
 
@@ -179,18 +183,13 @@ const QrScanScreen = () => {
         const session = await createSession(slug, coords, qrPayload);
         if (!mounted.current) { return; }
 
-        // L2 를 노렸는데 L1 이 나온 경우(모의 위치 의심 / accuracy 미달)를 사용자에게 알린다.
-        if (qrPayload && session.trustLevel !== 'L2') {
-          navigation.replace('BarMenuScreen', {
-            slug,
-            barName,
-            notice: '위치 정확도가 낮아 가격은 아직 볼 수 없어요. 매장 안에서 다시 시도해주세요.',
-            promptDrinkLog: true,
-          });
-          return;
+        // 예전엔 메뉴판(BarMenuScreen)으로 보냈는데, 메뉴판 업로드를 하지 않기로 해서(2026-10-05)
+        // 손님은 빈 화면을 봤다. 가맹점 QR 의 목적은 단톡방이다 → 단톡이 열리면 단톡방, 아니면 바 상세.
+        if (session.chatEnabled) {
+          navigation.replace('BarChatScreen', { slug, barName });
+        } else {
+          navigation.replace('BarDetailScreen', { slug });
         }
-        // 방문이 확인된 순간이 잔을 남기기 가장 좋은 때다 → 메뉴판 위에 기록 권유를 띄운다(막지 않음).
-        navigation.replace('BarMenuScreen', { slug, barName, promptDrinkLog: true });
       } catch (e) {
         if (!mounted.current) { return; }
         handled.current = false;
@@ -206,6 +205,13 @@ const QrScanScreen = () => {
     },
     [slug, barName, navigation],
   );
+
+  // 링크로 들어왔으면 권한 확인이 끝나는 대로 그 서명으로 한 번 인증한다.
+  useEffect(() => {
+    if (phase === 'scanning' && linkPayload && !handled.current) {
+      submit(linkPayload);
+    }
+  }, [phase, linkPayload, submit]);
 
   // vision-camera 스캐너. 훅은 조건부 호출이 불가하므로 모듈이 있을 때만 쓰는 하위 컴포넌트로 분리한다.
   const CameraView = useCallback(() => {
@@ -263,7 +269,7 @@ const QrScanScreen = () => {
         <Text style={styles.hint}>
           {hasCamera && cameraGranted
             ? '테이블 위 ONZ QR을 사각형 안에 맞춰주세요'
-            : '카메라를 쓸 수 없어요. QR 아래 코드를 직접 입력해주세요.'}
+            : '카메라를 쓸 수 없어요. 매장 안이라면 아래 버튼으로 위치만으로 들어갈 수 있어요.'}
         </Text>
 
         {/* 개발 편의 안내 — 시뮬레이터엔 카메라·정밀 GPS 가 없다. __DEV__ 에서만 노출. */}
@@ -274,7 +280,8 @@ const QrScanScreen = () => {
           </Text>
         )}
 
-        {/* 수동 입력 폴백 — 카메라 미설치/권한 거부/훼손된 QR 대응 */}
+        {/* 수동 입력 — 인쇄물에는 손으로 칠 코드가 없다(긴 서명). 시뮬레이터 검증용으로만 남긴다. */}
+        {isDevSimulator && (
         <View style={styles.manualBox}>
           <TextInput
             style={styles.manualInput}
@@ -296,6 +303,7 @@ const QrScanScreen = () => {
             <Text style={styles.manualButtonText}>확인</Text>
           </TouchableOpacity>
         </View>
+        )}
 
         {/* QR 없이도 반경 안이면 L1(채팅)은 받을 수 있다. */}
         <TouchableOpacity

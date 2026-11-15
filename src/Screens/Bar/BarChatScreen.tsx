@@ -29,6 +29,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -43,7 +44,6 @@ import {
   TransportKind,
   canChat,
   getBarSessionStore,
-  isBarSessionStoreReady,
   needsReauth,
 } from '../../services/ChatTransport';
 import { createChatTransport } from '../../services/SseTransport';
@@ -91,11 +91,17 @@ function badgeOf(state: ConnectionState, kind: TransportKind): { text: string; c
 
 const BarChatScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const route = useRoute();
   const params = (route.params ?? {}) as { slug?: string; barName?: string };
   const slug = params.slug ?? '';
-  const barName = params.barName ?? '오픈채팅';
+  // QR 링크로 바로 들어오면 바 이름이 없다 → 받아 와서 제목에 쓴다. 받기 전·실패 시엔 '바 단톡방'.
+  const [fetchedName, setFetchedName] = useState<string | null>(null);
+  useEffect(() => {
+    if (params.barName || !slug) {return;}
+    instance.get(`/api/v2/bars/${slug}`).then(r => setFetchedName(r.data?.data?.nameKo ?? null)).catch(() => {});
+  }, [params.barName, slug]);
+  const barName = params.barName ?? fetchedName ?? '바 단톡방';
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -369,6 +375,7 @@ const BarChatScreen: React.FC = () => {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="light-content" backgroundColor={barTheme.bg} />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
@@ -399,9 +406,13 @@ const BarChatScreen: React.FC = () => {
           <Text style={styles.errorText}>
             {errorMsg ?? '매장 인증이 필요해요.\n가게 근처에서 인증하면 채팅에 참여할 수 있어요.'}
           </Text>
-          {!isBarSessionStoreReady() && (
-            <Text style={styles.devText}>(개발: BarSessionStore 미등록 — T-22 대기)</Text>
-          )}
+          {/* 안내만 하고 갈 곳이 없던 막다른 화면이었다 → 바로 QR 을 찍으러 간다. */}
+          <TouchableOpacity
+            style={[styles.retryBtn, styles.scanBtn]}
+            onPress={() => navigation.navigate('QrScanScreen', { slug, barName })}
+            accessibilityRole="button">
+            <Text style={[styles.retryText, styles.scanText]}>매장 QR 찍기</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={styles.retryBtn} onPress={() => { loadSession(); }}>
             <Text style={styles.retryText}>다시 확인</Text>
           </TouchableOpacity>
@@ -517,7 +528,6 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   hintText: { color: barTheme.textTertiary, fontFamily: fonts.regular, fontSize: 13, marginTop: 12 },
   errorText: { color: barTheme.textSecondary, fontFamily: fonts.regular, fontSize: 14, textAlign: 'center', lineHeight: 21 },
-  devText: { color: barTheme.textMuted, fontFamily: fonts.regular, fontSize: 11, marginTop: 10 },
   retryBtn: {
     marginTop: 20,
     paddingHorizontal: 22,
@@ -528,6 +538,8 @@ const styles = StyleSheet.create({
     borderColor: barTheme.borderStrong,
   },
   retryText: { color: barTheme.text, fontSize: 14, fontFamily: fonts.semibold,},
+  scanBtn: { backgroundColor: barTheme.warning, borderColor: barTheme.warning, paddingHorizontal: 28 },
+  scanText: { color: barTheme.textOnLight },
   listContent: { padding: 12, paddingBottom: 4 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80 },
   emptyText: { color: barTheme.textMuted, fontFamily: fonts.regular, fontSize: 13 },

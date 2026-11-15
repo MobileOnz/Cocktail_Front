@@ -81,7 +81,7 @@ export type RootStackParamList = {
   BarMenuScreen: { slug: string; barName?: string; notice?: string; promptDrinkLog?: boolean };
   DrinkLogCreate: { barSlug?: string; barName?: string; verified?: boolean } | undefined;
   MyDrinkLogs: undefined;
-  QrScanScreen: { slug: string; barName?: string };
+  QrScanScreen: { slug: string; barName?: string; k?: string; s?: string };
   BarChatScreen: { slug: string; barName?: string };
   NewsScreen: undefined;
   NewsDetailScreen: { newsId: number; preview?: any };
@@ -101,8 +101,11 @@ const linking: LinkingOptions<RootStackParamList> = {
         },
       },
       // QR 플래카드가 인코딩하는 유니버설 링크. 기본 카메라 앱으로 찍어도 여기로 들어온다.
-      BarMenuScreen: {
+      // 예전엔 메뉴판(BarMenuScreen)으로 열렸다 — 메뉴판은 쓰지 않는다. QR 화면이 k·s 로 바로 인증한다.
+      // alias: 웹 서버 경로(onz-cocktail.kr/onz/v/…)로 들어와도 같은 화면.
+      QrScanScreen: {
         path: 'v/:slug',
+        alias: ['onz/v/:slug'],
       },
       // 웹 공유 페이지의 '앱에서 열기'(onzcocktail://bar/{slug}).
       BarDetailScreen: {

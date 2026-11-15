@@ -98,7 +98,12 @@ const BarDetailScreen: React.FC = () => {
   // 가로 목록은 최신순이라, 기록하고 돌아왔을 때 스크롤이 중간에 있으면 새 카드가 안 보인다.
   const drinksScrollRef = useRef<ScrollView>(null);
   // 상세의 drinkCount 는 화면을 처음 열 때 값이라, 기록하고 돌아오면 다시 받은 목록 길이가 더 클 수 있다.
-  const drinkTotal = Math.max(bar?.drinkCount ?? 0, drinks?.length ?? 0);
+  // 목록이 한 페이지(20개)보다 적게 왔으면 그 길이가 정답이다 — 서버 drinkCount 는 내가 차단한 사람의
+  // 기록까지 센다. 차단 직후 "여기서 마신 잔 1" 아래에 "아직 기록이 없어요"가 뜨던 것(2026-11-15).
+  const DRINK_PAGE = 20;
+  const drinkTotal = drinks !== null && drinks.length < DRINK_PAGE
+    ? drinks.length
+    : Math.max(bar?.drinkCount ?? 0, drinks?.length ?? 0);
   useFocusEffect(
     useCallback(() => {
       let alive = true;
