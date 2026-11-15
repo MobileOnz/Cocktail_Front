@@ -36,6 +36,8 @@ import type { BarListItem, BarMoodsResponse } from '../../types/api';
 import OpenBottomSheet, { OpenBottomSheetHandle } from '../../Components/BottomSheet/OpenBottomSheet';
 import { FilterSheetFooter } from '../../Components/BottomSheet/FilterSheetParts';
 import FilterTriggerRow from '../../Components/Filter/FilterTriggerRow';
+import { openStatus } from '../../lib/barHours';
+import { walkMinutes } from '../../lib/barFirstVisit';
 import BarFilterBottomSheet, {
   BarFilter,
   BarFilterBottomSheetRef,
@@ -75,7 +77,7 @@ const SORTS: { key: Sort; label: string }[] = [
   { key: 'distance', label: '내 주변' },
 ];
 
-type FilterOptions = { moods: string[]; styles: string[] };
+type FilterOptions = { areas: string[]; moods: string[]; styles: string[] };
 
 async function ensureLocationPermission(): Promise<boolean> {
   if (Platform.OS === 'android') {
@@ -123,8 +125,8 @@ const BarListScreen: React.FC = () => {
       .get('/api/v2/bars/moods')
       .then(res => {
         const data = unwrap<BarMoodsResponse>(res);
-        const opts = { moods: tagNames(data?.moods), styles: tagNames(data?.styles) };
-        setFilterOptions(opts.moods.length + opts.styles.length > 0 ? opts : null);
+        const opts = { areas: tagNames(data?.areas), moods: tagNames(data?.moods), styles: tagNames(data?.styles) };
+        setFilterOptions(opts.areas.length + opts.moods.length + opts.styles.length > 0 ? opts : null);
       })
       .catch(() => setFilterOptions(null));
   }, []);
@@ -138,6 +140,7 @@ const BarListScreen: React.FC = () => {
     const moodParam = {
       ...(f.mood ? { mood: f.mood } : {}),
       ...(f.style ? { style: f.style } : {}),
+      ...(f.area ? { area: f.area } : {}),
     };
     try {
       // '내 주변'만 별도 엔드포인트를 쓴다. 백엔드가 거리순으로 정렬하고 distanceKm 를 채워준다.
@@ -187,8 +190,8 @@ const BarListScreen: React.FC = () => {
 
   // 객체 대신 원시값을 의존성으로 — 같은 조건으로 다시 적용해도 재조회하지 않는다.
   useEffect(() => {
-    fetchBars(sort, { mood: filter.mood, style: filter.style });
-  }, [sort, filter.mood, filter.style, fetchBars]);
+    fetchBars(sort, { area: filter.area, mood: filter.mood, style: filter.style });
+  }, [sort, filter.area, filter.mood, filter.style, fetchBars]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -200,9 +203,9 @@ const BarListScreen: React.FC = () => {
   const clearOne = useCallback((key: keyof BarFilter) => {
     setFilter(prev => ({ ...prev, [key]: null }));
   }, []);
-  const activeChips = (['mood', 'style'] as const)
+  const activeChips = (['area', 'mood', 'style'] as const)
     .map(key => ({ key, label: filter[key] }))
-    .filter((c): c is { key: 'mood' | 'style'; label: string } => !!c.label);
+    .filter((c): c is { key: 'area' | 'mood' | 'style'; label: string } => !!c.label);
 
   // 레시피북과 같은 처리: 시트가 떠 있는 동안 떠 있는 탭바를 숨기고(푸터 버튼을 가린다),
   // '적용하기' 없이 닫히면 시트 안 선택을 적용된 값으로 되돌린다.
@@ -221,8 +224,9 @@ const BarListScreen: React.FC = () => {
   const renderRight = (item: BarListItem) => {
     // 거리는 정렬과 무관하게, 서버가 줬으면 보여준다. 1km 미만은 m 가 훨씬 잘 읽힌다.
     if (typeof item.distanceKm === 'number') {
-      return item.distanceKm < 1
-        ? `${Math.round(item.distanceKm * 1000)}m`
+      // 2km 안쪽은 '걸어서 몇 분'이 거리 숫자보다 바로 판단된다.
+      return item.distanceKm < 2
+        ? `걸어서 ${walkMinutes(item.distanceKm)}분`
         : `${item.distanceKm.toFixed(1)}km`;
     }
     if (sort === 'recent' && item.updatedAt) {
@@ -305,7 +309,7 @@ const BarListScreen: React.FC = () => {
           <EmptyState
             tone="dark"
             title="조건에 맞는 바가 아직 없어요"
-            description={`${[filter.mood, filter.style].filter(Boolean).join(' · ')} 조건으로는 찾지 못했어요.`}
+            description={`${[filter.area, filter.mood, filter.style].filter(Boolean).join(', ')} 조건으로는 찾지 못했어요.`}
             actionLabel="필터 해제"
             onAction={clearFilter}
             emoji="📍"
@@ -355,6 +359,15 @@ const BarListScreen: React.FC = () => {
                     </View>
                   )}
                 </View>
+                {(() => {
+                  const o = openStatus(item.hours);
+                  return o.label ? (
+                    <View style={styles.openRow}>
+                      <View style={[styles.openDot, o.state === 'open' && styles.openDotOn]} />
+                      <Text style={[styles.openText, o.state === 'open' && styles.openTextOn]}>{o.label}</Text>
+                    </View>
+                  ) : null;
+                })()}
                 {!!item.tagline && (
                   <Text style={styles.barTagline} numberOfLines={2} {...koreanBreak}>
                     {item.tagline}
@@ -370,7 +383,7 @@ const BarListScreen: React.FC = () => {
                   </View>
                 )}
                 <View style={styles.barMetaRow}>
-                  <Text style={styles.barAddress} numberOfLines={1}>{item.address}</Text>
+                  <Text style={styles.barAddress} numberOfLines={1}>{item.area ?? item.address}</Text>
                   {!!renderRight(item) && (
                     <Text style={styles.barMeta}>{renderRight(item)}</Text>
                   )}
@@ -398,6 +411,7 @@ const BarListScreen: React.FC = () => {
           }>
           <BarFilterBottomSheet
             ref={barFilterRef}
+            areas={filterOptions.areas}
             moods={filterOptions.moods}
             styles={filterOptions.styles}
             appliedValue={filter}
@@ -415,9 +429,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: night.ink },
   title: {
     color: night.text,
-    fontSize: 28,
-    lineHeight: 36,
-    fontFamily: fonts.bold,
+    fontSize: 30,
+    lineHeight: 40,
+    fontFamily: fonts.displayBold,
     paddingHorizontal: space.gutter,
   },
   subtitle: {
@@ -484,7 +498,12 @@ const styles = StyleSheet.create({
   barImage: { width: '100%', height: 160, borderRadius: round.md },
   barBody: { paddingTop: space.md },
   barNameRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  barName: { color: night.text, fontSize: 17, fontFamily: fonts.semibold, flexShrink: 1 },
+  barName: { color: night.text, fontSize: 21, lineHeight: 29, fontFamily: fonts.displayBold, flexShrink: 1 },
+  openRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
+  openDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: night.textFaint },
+  openDotOn: { backgroundColor: night.accent },
+  openText: { color: night.textDim, fontFamily: fonts.medium, fontSize: 13 },
+  openTextOn: { color: night.text },
   partnerBadge: {
     paddingHorizontal: space.sm,
     paddingVertical: 2,

@@ -206,6 +206,10 @@ export interface BarListItem {
   priceBand?: string | null;
   /** ONZ 파트너(가맹점, QR 대화방 가능) 여부 */
   isPartner?: boolean | null;
+  /** 동네. 예: "논현" */
+  area?: string | null;
+  /** 요일별 영업시간 {"mon":"19:00-02:00","sun":"closed"}. lib/barHours.ts 가 읽는다 */
+  hours?: Record<string, string> | null;
 }
 
 export interface BarRelatedArticle {
@@ -222,7 +226,6 @@ export interface BarDetail extends BarListItem {
   lng?: number;
   phone?: string | null;
   description?: string | null;
-  hours?: unknown;
   signatureCocktails?: Array<{ id: number; name: string; image: string | null }> | null;
   isVisited?: boolean;
   openedYear?: number | null;
@@ -256,6 +259,8 @@ export interface BarTagCount {
 export interface BarMoodsResponse {
   moods: BarTagCount[];
   styles: BarTagCount[];
+  /** 동네(바가 있는 곳만, 많은 순). 옛 서버는 보내지 않는다 */
+  areas?: BarTagCount[];
 }
 
 /* ── 마신 잔 기록 (drink log) ── */

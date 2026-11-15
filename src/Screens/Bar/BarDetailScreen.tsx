@@ -22,6 +22,7 @@ import {
   Alert,
   StatusBar,
   Share,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
@@ -33,6 +34,9 @@ import type { BarDetail, BarRelatedArticle, DrinkLog } from '../../types/api';
 import DrinkLogCard from '../../Components/drink/DrinkLogCard';
 import { useDrinkLogActions } from '../../Components/drink/useDrinkLogActions';
 import { fetchBarDrinks } from '../../services/drinkLogApi';
+import { openStatus } from '../../lib/barHours';
+import { firstVisit, walkMinutes } from '../../lib/barFirstVisit';
+import type { BarListItem } from '../../types/api';
 
 /**
  * 메뉴판 진입 노출 여부.
@@ -41,13 +45,6 @@ import { fetchBarDrinks } from '../../services/drinkLogApi';
  * openMenu / BarMenuScreen 코드는 남겨 둔다 — 다시 열 때 이 값만 true 로.
  */
 const SHOW_MENU_ENTRY = false;
-
-/** 문자열 배열만 걸러낸다. 서버가 필드를 안 주거나 형태가 달라도 화면은 그린다. */
-function strings(v: unknown): string[] {
-  return Array.isArray(v)
-    ? v.filter((t): t is string => typeof t === 'string' && t.length > 0)
-    : [];
-}
 
 function validArticles(v: unknown): BarRelatedArticle[] {
   return Array.isArray(v)
@@ -78,6 +75,22 @@ const BarDetailScreen: React.FC = () => {
   useEffect(() => {
     fetchBar();
   }, [fetchBar]);
+
+  // 걸어서 이어 갈 다음 바. 인스타 피드로는 "여기서 나와서 어디 가지?"에 답할 수 없다.
+  // 같은 동네 1.2km 안, 가까운 순 셋. 실패하면 섹션만 빠진다.
+  const [nextBars, setNextBars] = useState<BarListItem[]>([]);
+  useEffect(() => {
+    if (!bar || typeof bar.lat !== 'number' || typeof bar.lng !== 'number') {return;}
+    let alive = true;
+    instance
+      .get('/api/v2/bars/nearby', { params: { lat: bar.lat, lng: bar.lng, radiusM: 1200, limit: 6 } })
+      .then(res => {
+        const list: BarListItem[] = res.data?.data ?? [];
+        if (alive) {setNextBars(list.filter(b => b.slug !== bar.slug).slice(0, 3));}
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [bar]);
 
   // 여기서 마신 잔. 기록 화면에서 돌아오면 방금 남긴 잔이 보여야 하므로 포커스마다 다시 받는다.
   // 실패해도 상세 본문은 그대로 — 이 섹션만 빈 상태로 남는다.
@@ -159,6 +172,11 @@ const BarDetailScreen: React.FC = () => {
     navigation.navigate('BarChatScreen', { slug: bar.slug, barName: bar.nameKo });
   };
 
+  const openMap = () => {
+    if (!bar?.address) {return;}
+    Linking.openURL(`https://map.naver.com/p/search/${encodeURIComponent(bar.address)}`).catch(() => {});
+  };
+
   const openArticle = (newsId: number) => {
     navigation.navigate('NewsDetailScreen', { newsId });
   };
@@ -178,7 +196,6 @@ const BarDetailScreen: React.FC = () => {
     );
   }
 
-  const tags = Array.from(new Set([...strings(bar.moods), ...strings(bar.styles)]));
   const heritageParas = (bar.heritage ?? '')
     .split(/\n\s*\n/)
     .map(p => p.trim())
@@ -187,15 +204,12 @@ const BarDetailScreen: React.FC = () => {
   const articles = validArticles(bar.relatedArticles);
   const signatureCocktails = Array.isArray(bar.signatureCocktails) ? bar.signatureCocktails : [];
 
-  // 정보 줄. 값이 있는 것만.
-  const infoRows: Array<{ label: string; value: string }> = [];
-  if (bar.seating) {infoRows.push({ label: '좌석', value: bar.seating });}
-  if (bar.priceBand) {infoRows.push({ label: '가격대', value: bar.priceBand });}
-  // 이야기 섹션이 없으면 'since' 를 붙일 곳이 없다 → 정보 줄로 대신 보여준다.
+  const open = openStatus(bar.hours);
+  const qa = firstVisit(bar);
+  // 이야기 섹션이 없으면 'since' 를 붙일 곳이 없다 → 문답으로 대신 답한다.
   if (hasOpenedYear && heritageParas.length === 0) {
-    infoRows.push({ label: '오픈', value: `${bar.openedYear}년` });
+    qa.push({ q: '언제 생긴 곳이에요?', a: `${bar.openedYear}년에 문을 열었어요.` });
   }
-  const soloFriendly = bar.soloFriendly === true;
 
   return (
     <>
@@ -227,6 +241,7 @@ const BarDetailScreen: React.FC = () => {
         />
 
         <View style={styles.body}>
+          {bar.area ? <Text style={styles.kicker}>{bar.area}의 바</Text> : null}
           <View style={styles.nameRow}>
             <Text style={styles.name} {...koreanBreak}>{bar.nameKo}</Text>
             {bar.isPartner === true && (
@@ -236,23 +251,32 @@ const BarDetailScreen: React.FC = () => {
             )}
           </View>
           {bar.nameEn ? <Text style={styles.nameEn}>{bar.nameEn}</Text> : null}
+          {open.label ? (
+            <View style={styles.openRow} accessibilityLabel={open.label}>
+              <View style={[styles.openDot, open.state === 'open' && styles.openDotOn]} />
+              <Text style={[styles.openText, open.state === 'open' && styles.openTextOn]}>{open.label}</Text>
+            </View>
+          ) : null}
           {bar.tagline ? (
             <Text style={styles.tagline} {...koreanBreak}>{bar.tagline}</Text>
           ) : null}
 
-          {tags.length > 0 && (
-            <View style={styles.chipRow}>
-              {tags.map(t => (
-                <View key={t} style={styles.chip}>
-                  <Text style={styles.chipText}>{t}</Text>
-                </View>
-              ))}
-            </View>
-          )}
 
           {bar.description ? (
             <Text style={styles.description} {...koreanBreak}>{bar.description}</Text>
           ) : null}
+
+          {qa.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionDisplay}>처음 가는 날</Text>
+              {qa.map(x => (
+                <View key={x.q} style={styles.qaRow}>
+                  <Text style={styles.qaQ} {...koreanBreak}>{x.q}</Text>
+                  <Text style={styles.qaA} {...koreanBreak}>{x.a}</Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           {/* 좌라벨/우값은 라벨 폭만큼 값이 안쪽으로 밀려 본문과 기준선이 어긋난다.
               칵테일 상세와 같이 라벨을 위에 두고 값을 전폭으로 편다. */}
@@ -260,6 +284,9 @@ const BarDetailScreen: React.FC = () => {
             <View style={styles.metaRow}>
               <Text style={styles.metaLabel}>주소</Text>
               <Text style={styles.metaValue} {...koreanBreak}>{bar.address}</Text>
+              <TouchableOpacity onPress={openMap} accessibilityRole="link" hitSlop={{ top: 8, bottom: 8 }}>
+                <Text style={styles.mapLink}>네이버 지도에서 길 찾기</Text>
+              </TouchableOpacity>
             </View>
           ) : null}
           {bar.phone ? (
@@ -328,18 +355,10 @@ const BarDetailScreen: React.FC = () => {
             )}
           </View>
 
-          {bar.signature ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>대표 한 잔</Text>
-              <View style={styles.signatureCard}>
-                <Text style={styles.signatureName} {...koreanBreak}>{bar.signature}</Text>
-              </View>
-            </View>
-          ) : null}
 
           {signatureCocktails.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>{bar.nameKo}의 시그니처</Text>
+              <Text style={styles.sectionDisplay}>{bar.nameKo}의 시그니처</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -364,8 +383,8 @@ const BarDetailScreen: React.FC = () => {
           {heritageParas.length > 0 && (
             <View style={styles.section}>
               <View style={styles.sectionTitleRow}>
-                <Text style={styles.sectionTitleInline}>이 바의 이야기</Text>
-                {hasOpenedYear && <Text style={styles.since}>since {bar.openedYear}</Text>}
+                <Text style={styles.sectionDisplayInline}>이 바의 이야기</Text>
+                {hasOpenedYear && <Text style={styles.since}>{bar.openedYear}년부터</Text>}
               </View>
               {heritageParas.map((p, i) => (
                 <Text key={i} style={styles.paragraph} {...koreanBreak}>{p}</Text>
@@ -373,35 +392,42 @@ const BarDetailScreen: React.FC = () => {
             </View>
           )}
 
-          {(infoRows.length > 0 || soloFriendly) && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>정보</Text>
-              {infoRows.map(r => (
-                <View key={r.label} style={styles.infoRow}>
-                  <Text style={styles.infoLabel}>{r.label}</Text>
-                  <Text style={styles.infoValue} {...koreanBreak}>{r.value}</Text>
-                </View>
-              ))}
-              {soloFriendly && (
-                <View style={[styles.chip, styles.soloChip]}>
-                  <Text style={styles.soloChipText}>1인석 있음</Text>
-                </View>
-              )}
-            </View>
-          )}
 
           {bar.bartender ? (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>바텐더</Text>
+              <Text style={styles.sectionDisplay}>바텐더</Text>
               <Text style={styles.bodyText} {...koreanBreak}>{bar.bartender}</Text>
             </View>
           ) : null}
         </View>
 
+        {nextBars.length > 0 && (
+          <View style={[styles.gutter, styles.nextSection]}>
+            <Text style={styles.sectionDisplay}>걸어서 다음 한 잔</Text>
+            {nextBars.map(b => (
+              <TouchableOpacity
+                key={b.slug}
+                style={styles.nextRow}
+                onPress={() => navigation.push('BarDetailScreen', { slug: b.slug })}
+                accessibilityRole="button"
+                accessibilityLabel={`${b.nameKo}, 걸어서 ${walkMinutes(b.distanceKm ?? 0)}분`}>
+                <RemoteImage uri={b.heroImage} style={styles.nextImg} resizeMode="cover" tone="dark" glyphOnly />
+                <View style={styles.nextBody}>
+                  <Text style={styles.nextName} numberOfLines={1}>{b.nameKo}</Text>
+                  {b.tagline ? <Text style={styles.nextTag} numberOfLines={1} {...koreanBreak}>{b.tagline}</Text> : null}
+                </View>
+                {typeof b.distanceKm === 'number' ? (
+                  <Text style={styles.nextWalk}>걸어서{'\n'}{walkMinutes(b.distanceKm)}분</Text>
+                ) : null}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
         {/* 여기서 마신 잔. 응답 전(null)에는 자리만 비워 두고, 받은 뒤 0건이면 첫 잔을 권한다. */}
         {drinks !== null && (
           <View style={styles.articlesSection}>
-            <Text style={[styles.sectionTitle, styles.gutter]}>
+            <Text style={[styles.sectionDisplay, styles.gutter]}>
               여기서 마신 잔{drinkTotal > 0 ? ` ${drinkTotal}` : ''}
             </Text>
             {drinks.length === 0 ? (
@@ -423,7 +449,7 @@ const BarDetailScreen: React.FC = () => {
         {/* 가로 스크롤은 좌우 여백 밖까지 흘러야 자연스럽다 → body 패딩 밖에 둔다. */}
         {articles.length > 0 && (
           <View style={styles.articlesSection}>
-            <Text style={[styles.sectionTitle, styles.gutter]}>이 바가 나온 글</Text>
+            <Text style={[styles.sectionDisplay, styles.gutter]}>이 바가 나온 글</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -455,12 +481,15 @@ const BarDetailScreen: React.FC = () => {
           </View>
         )}
       </ScrollView>
+      {/* 스크롤한 본문이 상태바(시계) 밑으로 비쳐 글자가 겹쳤다 → 상태바 높이만큼 바탕을 덮는다. */}
+      <View pointerEvents="none" style={[styles.statusCover, { height: insets.top }]} />
     </>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: night.ink },
+  statusCover: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: night.ink },
   center: { alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: night.textFaint, fontFamily: fonts.regular, fontSize: 14 },
   header: {
@@ -489,7 +518,26 @@ const styles = StyleSheet.create({
   gutter: { paddingHorizontal: space.gutter },
 
   nameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm },
-  name: { color: night.text, fontSize: 26, lineHeight: 34, fontFamily: fonts.bold, flexShrink: 1 },
+  kicker: { color: night.textFaint, fontFamily: fonts.regular, fontSize: 13, marginBottom: 2 },
+  name: { color: night.text, fontSize: 32, lineHeight: 42, fontFamily: fonts.displayBold, flexShrink: 1 },
+  openRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
+  openDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: night.textFaint },
+  openDotOn: { backgroundColor: night.accent },
+  openText: { color: night.textDim, fontFamily: fonts.medium, fontSize: 15 },
+  openTextOn: { color: night.text },
+  mapLink: { color: night.text, fontFamily: fonts.medium, fontSize: 14, marginTop: space.xs, textDecorationLine: 'underline' },
+  sectionDisplay: { color: night.text, fontSize: 21, lineHeight: 30, fontFamily: fonts.displayBold, marginBottom: space.sm },
+  sectionDisplayInline: { color: night.text, fontSize: 21, lineHeight: 30, fontFamily: fonts.displayBold },
+  qaRow: { paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: night.line },
+  qaQ: { color: night.accent, fontFamily: fonts.display, fontSize: 15, lineHeight: 22, marginBottom: 2 },
+  qaA: { color: night.text, fontFamily: fonts.regular, fontSize: 16, lineHeight: 25 },
+  nextSection: { marginTop: space.xxl },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: night.line },
+  nextImg: { width: 64, height: 64, borderRadius: round.sm, overflow: 'hidden' },
+  nextBody: { flex: 1, minWidth: 0 },
+  nextName: { color: night.text, fontFamily: fonts.displayBold, fontSize: 17, lineHeight: 24 },
+  nextTag: { color: night.textDim, fontFamily: fonts.regular, fontSize: 14, marginTop: 2 },
+  nextWalk: { color: night.textDim, fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, textAlign: 'right' },
   partnerBadge: {
     paddingHorizontal: space.sm,
     paddingVertical: 2,
@@ -501,10 +549,10 @@ const styles = StyleSheet.create({
   nameEn: { color: night.textFaint, fontFamily: fonts.regular, fontSize: 14, marginTop: space.xs },
   // 한 줄 소개는 이 바를 한마디로 말하는 문장 — 설명보다 크고 밝게.
   tagline: {
-    color: night.accent,
-    fontFamily: fonts.medium,
-    fontSize: 17,
-    lineHeight: 25,
+    color: night.text,
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 28,
     marginTop: space.md,
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },

@@ -93,6 +93,13 @@ export const fonts = {
   medium: 'Pretendard-Medium',
   semibold: 'Pretendard-SemiBold',
   bold: 'Pretendard-Bold',
+  /**
+   * 바 이름과 바 화면의 큰 제목에만 쓰는 세리프(고운바탕). 손으로 엮은 바 안내 책자 느낌은
+   * 이 한 가지에서 나오게 하고, 본문·버튼·라벨은 계속 Pretendard 다(2026-11-15).
+   * 파일은 KS X 1001 완성형 2,350자 + 영문으로 줄여 넣었다 — 없는 글자는 시스템 글꼴로 대신 그려진다.
+   */
+  display: 'GowunBatang-Regular',
+  displayBold: 'GowunBatang-Bold',
 } as const;
 
 /** 논리 크기. 실제 렌더 시 fontPercentage() 로 감싼다. */
