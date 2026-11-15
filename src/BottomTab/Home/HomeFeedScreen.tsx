@@ -36,8 +36,6 @@ import SkeletonList from '../../Components/common/SkeletonList';
 import TopRightMenu from '../../Components/common/TopRightMenu';
 import {useTabBarSpace} from '../../lib/layout';
 import {formatDate} from '../../lib/date';
-import {useBarTabEnabled} from '../../lib/flags';
-import TonightSection from '../../Components/home/TonightSection';
 
 /** 홈 '인기 레시피' 가로 섹션 카드. 레시피북(칵테일) 내용을 홈 피드에 혼합한다. */
 type HomeCocktail = {id: number; korName: string; imageUrl?: string | null};
@@ -47,8 +45,6 @@ const PAGE_SIZE = 20;
 const HomeFeedScreen = () => {
   const navigation = useNavigation<any>();
   const tabBarSpace = useTabBarSpace();
-  // 바 탭이 열려 있으면 홈 첫 줄은 '오늘 밤'(바 찾기·잔 기록)이다. 레시피 추천은 그 아래로 내려간다.
-  const barFirst = useBarTabEnabled();
 
   const [hero, setHero] = useState<Hero | null>(null);
   const [feed, setFeed] = useState<FeedItem[]>([]);
@@ -418,8 +414,6 @@ const HomeFeedScreen = () => {
             <TopRightMenu tint={night.text} />
           </View>
         </View>
-
-        {barFirst && <TonightSection />}
 
         {renderHero()}
 

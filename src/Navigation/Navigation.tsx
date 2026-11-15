@@ -40,8 +40,7 @@ export type BottomTabParamList = {
   홈: undefined;
   매거진: undefined;
   레시피북: undefined;
-  /** mood: 홈 '오늘 밤' 무드 칩에서 들어올 때 그 무드로 필터한다. */
-  바: { mood?: string } | undefined;
+  바: undefined;
 };
 export type RootStackParamList = {
   Onboarding: undefined;

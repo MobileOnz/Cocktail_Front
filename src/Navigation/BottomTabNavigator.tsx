@@ -24,16 +24,9 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 const Tab = createBottomTabNavigator<BottomTabParamList>();
 
 // 바 탭이 홈과 같은 집 모양(NearBar.svg)이라 구분이 안 됐다 → 칵테일 잔으로 교체.
-/**
- * 탭 순서. 접근성 레이블의 "N / M" 계산과 Tab.Screen 렌더 순서가 모두 여기서 나온다.
- *
- * 바 탭이 열려 있으면(lib/flags.ts) 바를 홈 바로 옆으로 당긴다 — 온즈는 "기분에 맞는 바를 찾고
- * 마신 잔을 기록하는 앱"이고(2026-11-08), 레시피북은 바로 가는 입구 역할로 맨 끝에 둔다.
- * 닫혀 있으면 '준비 중' 화면을 두 번째 자리에 둘 이유가 없어 예전 순서를 지킨다.
- */
-type TabName = '홈' | '매거진' | '레시피북' | '바';
-const TAB_ORDER_BAR_FIRST: readonly TabName[] = ['홈', '바', '매거진', '레시피북'];
-const TAB_ORDER_LEGACY: readonly TabName[] = ['홈', '매거진', '레시피북', '바'];
+/** 탭 순서 — 접근성 레이블의 "N / M" 계산에 쓴다. Tab.Screen 선언 순서와 같아야 한다. */
+const TAB_ORDER = ['홈', '매거진', '레시피북', '바'] as const;
+type TabName = (typeof TAB_ORDER)[number];
 
 export const ICON_PATH = {
   홈: HomeIcon,
@@ -146,18 +139,8 @@ const styles = StyleSheet.create({
 /** 바 탭 자리. 서버 스위치(lib/flags.ts)가 꺼져 있으면 '준비 중' 화면을 그린다. */
 const BarTab = () => (useBarTabEnabled() ? <BarListScreen /> : <BarComingSoonScreen />);
 
-const TAB_SCREENS: Record<TabName, React.ComponentType<any>> = {
-  홈: Home,
-  매거진: NewsScreen,
-  레시피북: RecipeBookScreen,
-  // 바 데이터가 실서비스 수준이 될 때까지 자리만 지키고 내용을 바꾼다.
-  // 여는 법: 서버 env ONZ_BAR_TAB_ENABLED=true (lib/flags.ts 참고).
-  바: BarTab,
-};
-
 const BottomTabNavigator = () => {
   const insets = useSafeAreaInsets();
-  const tabOrder = useBarTabEnabled() ? TAB_ORDER_BAR_FIRST : TAB_ORDER_LEGACY;
 
   return (
     <View style={styles.root}>
@@ -180,8 +163,8 @@ const BottomTabNavigator = () => {
           // (문자열일 때만 "…, tab, N of M" 을 붙인다). VoiceOver 가 몇 번째 탭인지 못 읽게 되므로
           // 여기서 직접 채운다.
           tabBarAccessibilityLabel: `${route.name}, 탭, ${
-            tabOrder.indexOf(route.name as TabName) + 1
-          } / ${tabOrder.length}`,
+            TAB_ORDER.indexOf(route.name as TabName) + 1
+          } / ${TAB_ORDER.length}`,
           tabBarLabel: ({focused, color, children}) => (
             <Text
               numberOfLines={1}
@@ -210,14 +193,24 @@ const BottomTabNavigator = () => {
             return <IconComponent width={24} height={24} color={color} />;
           },
         })}>
-        {tabOrder.map(name => (
-          <Tab.Screen
-            key={name}
-            name={name}
-            component={TAB_SCREENS[name]}
-            options={{headerShown: false}}
-          />
-        ))}
+        <Tab.Screen name="홈" component={Home} options={{headerShown: false}} />
+        <Tab.Screen
+          name="매거진"
+          component={NewsScreen}
+          options={{headerShown: false}}
+        />
+        <Tab.Screen
+          name="레시피북"
+          component={RecipeBookScreen}
+          options={{headerShown: false}}
+        />
+        <Tab.Screen
+          name="바"
+          // 바 데이터가 실서비스 수준이 될 때까지 자리만 지키고 내용을 바꾼다.
+          // 여는 법: 서버 env ONZ_BAR_TAB_ENABLED=true (lib/flags.ts 참고).
+          component={BarTab}
+          options={{headerShown: false}}
+        />
       </Tab.Navigator>
     </View>
   );
