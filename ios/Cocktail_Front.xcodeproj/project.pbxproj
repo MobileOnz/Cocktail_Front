@@ -23,6 +23,8 @@
 		B62380CBAFB3058DF4451975 /* Pods_Cocktail_Front.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 15D2EB4EF0C3939B2F766F67 /* Pods_Cocktail_Front.framework */; };
 		D86D1F637C094083A37425AC /* Pretendard-Black.otf in Resources */ = {isa = PBXBuildFile; fileRef = D86038D49A5B4DE7BC854310 /* Pretendard-Black.otf */; };
 		DD73C4E7A4BF4C28A0066D76 /* Colors.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A78D87AEA022441E94C9B27D /* Colors.xcassets */; };
+		1550224241574E83A9AEB086 /* GowunBatang-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BFEA296436FF471199C786C2 /* GowunBatang-Regular.ttf */; };
+		FF56EDD994DF4D13AFCE6E0A /* GowunBatang-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D49992F6A1CC42C0A199877F /* GowunBatang-Bold.ttf */; };
 		DEF3AA3A78F64E89B2ED58F5 /* Pretendard-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = F866DCCE292E452389D5AB25 /* Pretendard-Bold.otf */; };
 		F41739710EDA495DA680693F /* Pretendard-Medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = 752665F5FDF74F5AA7026A33 /* Pretendard-Medium.otf */; };
 /* End PBXBuildFile section */
@@ -50,6 +52,8 @@
 		C0B0ED11A0A12F5284080C79 /* Pods-Cocktail_Front.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Cocktail_Front.release.xcconfig"; path = "Target Support Files/Pods-Cocktail_Front/Pods-Cocktail_Front.release.xcconfig"; sourceTree = "<group>"; };
 		D86038D49A5B4DE7BC854310 /* Pretendard-Black.otf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Pretendard-Black.otf"; path = "../src/assets/fonts/Pretendard-Black.otf"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		BFEA296436FF471199C786C2 /* GowunBatang-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "GowunBatang-Regular.ttf"; path = "../src/assets/fonts/GowunBatang-Regular.ttf"; sourceTree = "<group>"; };
+		D49992F6A1CC42C0A199877F /* GowunBatang-Bold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "GowunBatang-Bold.ttf"; path = "../src/assets/fonts/GowunBatang-Bold.ttf"; sourceTree = "<group>"; };
 		F866DCCE292E452389D5AB25 /* Pretendard-Bold.otf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Pretendard-Bold.otf"; path = "../src/assets/fonts/Pretendard-Bold.otf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -133,6 +137,8 @@
 			isa = PBXGroup;
 			children = (
 				D86038D49A5B4DE7BC854310 /* Pretendard-Black.otf */,
+				BFEA296436FF471199C786C2 /* GowunBatang-Regular.ttf */,
+				D49992F6A1CC42C0A199877F /* GowunBatang-Bold.ttf */,
 				F866DCCE292E452389D5AB25 /* Pretendard-Bold.otf */,
 				B419BBCD937D412FA434EFE0 /* Pretendard-ExtraBold.otf */,
 				03C9295CE502477396BD02E4 /* Pretendard-ExtraLight.otf */,
@@ -213,6 +219,8 @@
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				8E6222D4B29EF2CE3D502CB0 /* PrivacyInfo.xcprivacy in Resources */,
 				D86D1F637C094083A37425AC /* Pretendard-Black.otf in Resources */,
+				1550224241574E83A9AEB086 /* GowunBatang-Regular.ttf in Resources */,
+				FF56EDD994DF4D13AFCE6E0A /* GowunBatang-Bold.ttf in Resources */,
 				DEF3AA3A78F64E89B2ED58F5 /* Pretendard-Bold.otf in Resources */,
 				0BA875E6F63345FBAACBEEAE /* Pretendard-ExtraBold.otf in Resources */,
 				8BD6854A542844AA8506E9EC /* Pretendard-ExtraLight.otf in Resources */,

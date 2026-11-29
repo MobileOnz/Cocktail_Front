@@ -16,7 +16,12 @@ import {
 } from '../../assets/styles/FigmaScreen';
 import instance from '../../tokenRequest/axios_interceptor';
 import {unwrap, toUserMessage} from '../../lib/api';
-import type {NewsCard, NewsFeedResponse} from '../../types/api';
+import {MAGAZINE_CATEGORY_LABELS} from '../../types/api';
+import type {
+  MagazineCategoryCode,
+  NewsCard,
+  NewsFeedResponse,
+} from '../../types/api';
 import ErrorState from '../../Components/common/ErrorState';
 import EmptyState from '../../Components/common/EmptyState';
 import RemoteImage from '../../Components/common/RemoteImage';
@@ -27,11 +32,35 @@ import {fonts, night, round, space} from '../../lib/theme';
 /** 서버 기본값과 맞춘다(BE: MagazineService.DEFAULT_SIZE). */
 const PAGE_SIZE = 20;
 
+// 계약(contract_guide_bar_2026_10_05) 의 magazine_article.category 5종 + 전체.
+// 순서는 '읽을거리 → 바 → 소식 → 배우기' 흐름. 가이드는 학습용이라 맨 끝.
+const CATEGORY_ORDER: MagazineCategoryCode[] = [
+  'STORY',
+  'BAR_STORY',
+  'BAR_PICK',
+  'NEWS',
+  'GUIDE',
+];
 const CATEGORIES = [
   {id: 'ALL', label: '전체'},
-  {id: 'STORY', label: '스토리'},
-  {id: 'GUIDE', label: '가이드'},
+  ...CATEGORY_ORDER.map(code => ({
+    id: code,
+    label: MAGAZINE_CATEGORY_LABELS[code],
+  })),
 ];
+
+/**
+ * 카드 위 작은 라벨. 서버가 주는 categoryLabel(=subcategory) 을 우선 쓰고,
+ * 비어 있으면(새 카테고리 글에 subcategory 를 안 단 경우) 카테고리 코드의 한국어 이름.
+ */
+function cardLabel(item: NewsCard): string {
+  if (item.categoryLabel) {
+    return item.categoryLabel;
+  }
+  return (
+    MAGAZINE_CATEGORY_LABELS[item.category as MagazineCategoryCode] ?? ''
+  );
+}
 
 const NewsScreen = () => {
   const insets = useSafeAreaInsets();
@@ -138,12 +167,34 @@ const NewsScreen = () => {
     fetchPage,
   ]);
 
+  // 태그 칩은 '지금 고른 카테고리'의 발행분에 실제로 붙은 태그만 보여준다.
+  // 예전엔 화면을 열 때 전체 태그를 한 번만 받아서, 어떤 카테고리를 골라도 같은 칩(#클래식·#입문…)이 떠 있었다.
+  // 카테고리를 바꾸면 이전 카테고리의 태그 선택은 풀어 준다 — 새 목록에 없는 태그로 걸러 빈 화면이 되는 걸 막는다.
+  const firstTagLoad = useRef(true);
   useEffect(() => {
+    let alive = true;
+    if (!firstTagLoad.current) {
+      setSelectedTag(null);
+    }
+    firstTagLoad.current = false;
     instance
-      .get('/api/v2/magazine/tags')
-      .then(res => setTags(unwrap<string[]>(res) ?? []))
-      .catch(() => setTags([])); // 태그는 부가 기능이다. 실패해도 목록은 보여야 한다.
-  }, []);
+      .get('/api/v2/magazine/tags', {
+        params: selectedCategory === 'ALL' ? undefined : {category: selectedCategory},
+      })
+      .then(res => {
+        if (alive) {
+          setTags(unwrap<string[]>(res) ?? []);
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setTags([]); // 태그는 부가 기능이다. 실패해도 목록은 보여야 한다.
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selectedCategory]);
 
   // 상세에서 태그를 눌러 들어오면 그 태그로 걸러 보여준다.
   // 파라미터가 '새로 온 값'일 때만 반영한다 — selectedTag 를 의존성에 넣으면
@@ -190,7 +241,7 @@ const NewsScreen = () => {
       <View style={styles.newsContent}>
         <View style={styles.newsMeta}>
           {/* 라벨은 서버가 내려주는 categoryLabel 을 쓴다(프론트 하드코딩 매핑 제거). */}
-          <Text style={styles.newsCategoryText}>{item.categoryLabel}</Text>
+          <Text style={styles.newsCategoryText}>{cardLabel(item)}</Text>
           <Text style={styles.newsDate}>{formatDate(item.publishedAt)}</Text>
         </View>
         {/* source 는 전 건이 'onz 에디터' 라 카드에서 변별력이 0 이었다 → 요약으로 교체.
@@ -339,7 +390,8 @@ const styles = StyleSheet.create({
     color: night.text,
   },
 
-  // 전체 / 스토리 / 가이드 — 하나만 고르는 세그먼트다.
+  // 전체 / 스토리 / 바텐더 노트 / 탐방기 / 뉴스 / 가이드 — 하나만 고르는 세그먼트다.
+  // 6개라 한 줄을 넘는다 → 가로 스크롤(ScrollView horizontal)로 둔다.
   // 예전엔 셋 다 회색 알약에 흰 바 아래 실선까지 있어 선이 두 겹으로 겹쳤다.
   // 고른 것만 채우고 나머지는 글자만 둔다. 무엇이 켜졌는지는 채움이 말한다.
   tabBar: {

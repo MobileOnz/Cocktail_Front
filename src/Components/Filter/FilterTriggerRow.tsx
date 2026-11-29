@@ -28,7 +28,14 @@ export const countActiveFilters = (filter: FilterState): number =>
   filter.base.length;
 
 type Props = {
-  filter: FilterState;
+  /** 레시피북 필터. 이걸 주면 개수를 여기서 센다. */
+  filter?: FilterState;
+  /** 다른 필터(바 탭 등)는 개수를 직접 넘긴다. filter 보다 우선한다. */
+  count?: number;
+  /** 버튼 글자. 기본 '필터링'. */
+  label?: string;
+  /** 해제 버튼을 X 아이콘만으로. 정렬 칩과 한 줄에 놓여 폭이 빠듯한 곳용. */
+  compactReset?: boolean;
   /** 필터 시트 열기. */
   onPress: () => void;
   /** 조건 전부 해제. 시트 안의 선택 상태도 같이 되돌려야 한다. */
@@ -36,8 +43,16 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-const FilterTriggerRow = ({filter, onPress, onReset, style}: Props) => {
-  const count = countActiveFilters(filter);
+const FilterTriggerRow = ({
+  filter,
+  count: countProp,
+  label = '필터링',
+  compactReset = false,
+  onPress,
+  onReset,
+  style,
+}: Props) => {
+  const count = countProp ?? (filter ? countActiveFilters(filter) : 0);
   const active = count > 0;
 
   return (
@@ -46,7 +61,7 @@ const FilterTriggerRow = ({filter, onPress, onReset, style}: Props) => {
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={
-          active ? `필터링, 조건 ${count}개 적용됨` : '필터링'
+          active ? `${label}, 조건 ${count}개 적용됨` : label
         }
         style={({pressed}) => [
           styles.trigger,
@@ -58,7 +73,7 @@ const FilterTriggerRow = ({filter, onPress, onReset, style}: Props) => {
           size={16}
           color={active ? night.onAccent : night.textDim}
         />
-        <Text style={[styles.label, active && styles.labelActive]}>필터링</Text>
+        <Text style={[styles.label, active && styles.labelActive]}>{label}</Text>
         {active && (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{count}</Text>
@@ -73,8 +88,8 @@ const FilterTriggerRow = ({filter, onPress, onReset, style}: Props) => {
           accessibilityLabel="필터 초기화"
           hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
           style={styles.reset}>
-          <MIcon name="close" size={14} color={night.textDim} />
-          <Text style={styles.resetLabel}>초기화</Text>
+          <MIcon name="close" size={compactReset ? 18 : 14} color={night.textDim} />
+          {!compactReset && <Text style={styles.resetLabel}>초기화</Text>}
         </Pressable>
       )}
     </View>

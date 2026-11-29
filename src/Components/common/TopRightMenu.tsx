@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { colors, fonts, fontSize, radius, night} from '../../lib/theme';
-import { BAR_TAB_ENABLED } from '../../lib/flags';
+import { useBarTabEnabled } from '../../lib/flags';
 import { widthPercentage, heightPercentage, fontPercentage } from '../../assets/styles/FigmaScreen';
 
 interface Props {
@@ -33,6 +33,7 @@ type Section = { title: string; rows: Row[] };
 const TopRightMenu: React.FC<Props> = ({ tint = colors.text }) => {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
+  const barTabEnabled = useBarTabEnabled();
   const [open, setOpen] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
 
@@ -78,12 +79,17 @@ const TopRightMenu: React.FC<Props> = ({ tint = colors.text }) => {
         },
         // 바 기능이 꺼져 있으면 이 줄도 같이 감춘다 — 탭만 막고 옆문을 열어두면
         // 준비 안 된 화면으로 그대로 새어 나간다.
-        ...(BAR_TAB_ENABLED
+        ...(barTabEnabled
           ? [
               {
                 label: '방문한 바',
                 icon: 'location-outline',
                 onPress: () => go('VisitedBarsScreen'),
+              },
+              {
+                label: '나의 잔 기록',
+                icon: 'wine-outline',
+                onPress: () => go('MyDrinkLogs'),
               },
             ]
           : []),

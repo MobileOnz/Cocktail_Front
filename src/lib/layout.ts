@@ -3,7 +3,7 @@
 // 높이/간격은 이 파일이 단일 출처이고 BottomTabNavigator 가 import 해서 쓴다.
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {heightPercentage} from '../assets/styles/FigmaScreen';
-import {colors} from './theme';
+import {night} from './theme';
 
 /**
  * 탭바 높이의 단일 출처. BottomTabNavigator 가 이 값을 import 해서 tabBarStyle.height 로 쓴다.
@@ -57,7 +57,8 @@ export const getFloatingTabBarStyle = (insetsBottom: number) => ({
   backgroundColor: 'transparent',
   borderTopWidth: 0,
   borderWidth: 1,
-  borderColor: colors.border,
+  // 화면이 전부 night 라 라이트 시절 #EEEEEE 테두리는 흰 고리처럼 튄다.
+  borderColor: night.line,
   shadowColor: '#000000',
   shadowOffset: {width: 0, height: 10},
   shadowOpacity: 0.12,

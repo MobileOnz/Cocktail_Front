@@ -10,13 +10,13 @@ import NewsScreen from '../BottomTab/News/NewsScreen';
 import RecipeBookScreen from '../Screens/RecipeBook/RecipeBookScreen';
 import BarListScreen from '../BottomTab/Bar/BarListScreen';
 import BarComingSoonScreen from '../BottomTab/Bar/BarComingSoonScreen';
-import {BAR_TAB_ENABLED} from '../lib/flags';
+import {useBarTabEnabled} from '../lib/flags';
 import HomeIcon from '../assets/drawable/Home.svg';
 import GuideIcon from '../assets/drawable/Guide.svg';
 import BookIcon from '../assets/drawable/Book.svg';
 import CocktailIcon from '../assets/drawable/Cocktail.svg';
 import {BottomTabParamList} from './Navigation';
-import {colors, fonts} from '../lib/theme';
+import {fonts, night} from '../lib/theme';
 
 import {TAB_BAR_HEIGHT, getFloatingTabBarStyle} from '../lib/layout';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -49,10 +49,12 @@ const TabBarBackground = () => {
     return (
       <BlurView
         style={StyleSheet.absoluteFill}
-        blurType="light"
+        // 화면이 전부 night 로 넘어간 뒤 light blur 는 어두운 사진 위에서 회색(#565656 안팎)이 돼
+        // 비활성 아이콘·레이블이 1.1:1 까지 떨어졌다. 어두운 blur 로 바탕을 고정해 대비를 확보한다.
+        blurType="dark"
         blurAmount={20}
         // 손쉬운 사용 > 투명도 줄이기 를 켠 사용자는 blur 가 렌더되지 않는다. 그 경우의 대체 색.
-        reducedTransparencyFallbackColor={colors.bg}
+        reducedTransparencyFallbackColor={night.tabBar}
       />
     );
   }
@@ -120,8 +122,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // 명도 반전은 그대로 — 바탕이 어두워졌으니 알약을 밝게 뒤집는다.
   tabPillActive: {
-    backgroundColor: colors.bgInverse,
+    backgroundColor: night.text,
   },
   tabLabel: {
     fontSize: 11,
@@ -130,8 +133,11 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   // 안드로이드용 blur 근사값. 완전 불투명은 아니어서 밑 콘텐츠의 색조가 살짝 비친다.
-  androidTabBarBackground: {backgroundColor: 'rgba(255, 255, 255, 0.94)'},
+  androidTabBarBackground: {backgroundColor: night.tabBar},
 });
+
+/** 바 탭 자리. 서버 스위치(lib/flags.ts)가 꺼져 있으면 '준비 중' 화면을 그린다. */
+const BarTab = () => (useBarTabEnabled() ? <BarListScreen /> : <BarComingSoonScreen />);
 
 const BottomTabNavigator = () => {
   const insets = useSafeAreaInsets();
@@ -148,8 +154,9 @@ const BottomTabNavigator = () => {
           // 전환 프레임을 그려야 할 JS 스레드를 같이 물고 있다. 화면 밖 탭은 얼려 둔다.
           freezeOnBlur: true,
           // 활성 탭은 진한 알약 위에 얹히므로 전경이 흰색이어야 한다.
-          tabBarActiveTintColor: colors.textInverse,
-          tabBarInactiveTintColor: colors.textTertiary,
+          tabBarActiveTintColor: night.ink,
+          // textTertiary(#697077)는 blur 위에서 거의 안 보였다. 어두운 바탕 기준 textDim 은 4.5:1 이상.
+          tabBarInactiveTintColor: night.textDim,
           tabBarBackground: TabBarBackground,
           tabBarButton: props => <TabBarButton {...props} />,
           // tabBarLabel 이 함수면 라이브러리가 accessibilityLabel 을 만들어주지 않는다
@@ -200,8 +207,8 @@ const BottomTabNavigator = () => {
         <Tab.Screen
           name="바"
           // 바 데이터가 실서비스 수준이 될 때까지 자리만 지키고 내용을 바꾼다.
-          // 되돌리려면 lib/flags.ts 의 BAR_TAB_ENABLED 를 true 로.
-          component={BAR_TAB_ENABLED ? BarListScreen : BarComingSoonScreen}
+          // 여는 법: 서버 env ONZ_BAR_TAB_ENABLED=true (lib/flags.ts 참고).
+          component={BarTab}
           options={{headerShown: false}}
         />
       </Tab.Navigator>

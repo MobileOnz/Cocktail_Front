@@ -45,6 +45,8 @@ interface Props {
   tone?: RemoteImageTone;
   /** 실루엣 글자 크기. 히어로처럼 큰 영역에서는 키운다. */
   glyphSize?: number;
+  /** 썸네일처럼 작은 자리에선 '이미지 준비중' 글자가 미완성처럼 보인다 → 실루엣만. */
+  glyphOnly?: boolean;
   accessibilityLabel?: string;
 }
 
@@ -74,6 +76,7 @@ const RemoteImage: React.FC<Props> = ({
   label,
   tone = 'light',
   glyphSize = 34,
+  glyphOnly = false,
   accessibilityLabel,
 }) => {
   const resolved = absoluteImageUrl(uri);
@@ -122,9 +125,11 @@ const RemoteImage: React.FC<Props> = ({
           <Text style={[styles.glyph, { fontSize: glyphSize, color: palette.glyph }]}>🍸</Text>
           {/* 실루엣만 두면 "왜 비었는지" 를 알 수 없다. 아직 준비되지 않은 것인지
               기다리면 되는 것인지 한 줄로 말해 준다(QA: "이미지 준비중 이런 식으로"). */}
-          <Text style={[styles.label, { color: palette.text }]} numberOfLines={2}>
-            {label ? `${label}\n이미지 준비중` : '이미지 준비중'}
-          </Text>
+          {!glyphOnly && (
+            <Text style={[styles.label, { color: palette.text }]} numberOfLines={2}>
+              {label ? `${label}\n이미지 준비중` : '이미지 준비중'}
+            </Text>
+          )}
         </View>
       )}
 

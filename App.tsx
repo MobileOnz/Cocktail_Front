@@ -16,6 +16,7 @@ import {PersistQueryClientProvider} from '@tanstack/react-query-persist-client';
 import {queryClient, persister} from './src/lib/queryClient';
 import {ToastProvider} from './src/Components/ToastContext';
 import ErrorBoundary from './src/Components/common/ErrorBoundary';
+import AppUpdateGate from './src/Components/AppUpdateGate';
 import {initDb} from './src/model/local/index';
 import RNBootSplash from 'react-native-bootsplash';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
@@ -35,6 +36,10 @@ import {syncSentryUser} from './src/tokenRequest/Token';
 // Navigation.tsx 의 NavigationContainer 가 onReady 에서 이 인테그레이션을 등록한다.
 // 이게 있어야 에러/트랜잭션에 화면 이름과 라우트 전환 브레드크럼이 붙는다.
 import {sentryNavigationIntegration} from './src/lib/sentryNavigation';
+import {registerBarSessions} from './src/services/registerBarSessions';
+
+// 단톡방이 QR·GPS 방문 세션을 보게 한다(services/registerBarSessions.ts).
+registerBarSessions();
 
 Sentry.init({
   dsn: 'https://423a7e335c9656b156b74f362b0fcdb0@o4512060957917184.ingest.us.sentry.io/4512060961259520',
@@ -92,6 +97,7 @@ const AppContent = memo(
         </ErrorBoundary>
         {/* 헤더(뒤로가기/화면 제목) 아래에 앉도록 상태바 인셋만큼 내린다. 기본값은 헤더를 덮는다. */}
         <Toast topOffset={insets.top + 48} />
+        <AppUpdateGate />
       </ToastProvider>
     );
   },

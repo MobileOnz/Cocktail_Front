@@ -22,6 +22,7 @@ import Geolocation from 'react-native-geolocation-service';
 import { fontPercentage, heightPercentage, widthPercentage } from '../../assets/styles/FigmaScreen';
 import instance from '../../tokenRequest/axios_interceptor';
 import { unwrap, toUserMessage } from '../../lib/api';
+import { ensureLoggedIn } from '../../lib/auth';
 import { colors, fonts, fontSize, radius, spacing } from '../../lib/theme';
 import { RootStackParamList } from '../../Navigation/Navigation';
 import ErrorState from '../../Components/common/ErrorState';
@@ -93,7 +94,8 @@ const BarMenuScreen = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<RootStackParamList, 'BarMenuScreen'>>();
-  const { slug, barName, notice } = route.params;
+  const { slug, barName, notice, promptDrinkLog } = route.params;
+  const [showDrinkPrompt, setShowDrinkPrompt] = useState(promptDrinkLog === true);
 
   const [menu, setMenu] = useState<MenuResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -174,6 +176,11 @@ const BarMenuScreen = () => {
 
   const goScan = () => navigation.navigate('QrScanScreen', { slug, barName });
   const goChat = () => navigation.navigate('BarChatScreen', { slug, barName });
+  const goDrinkLog = async () => {
+    if (!(await ensureLoggedIn(navigation, '잔을 기록하려면 로그인해주세요.'))) { return; }
+    setShowDrinkPrompt(false);
+    navigation.navigate('DrinkLogCreate', { barSlug: slug, barName, verified: true });
+  };
 
   const sections = (menu?.categories ?? []).map(c => ({
     title: c.nameKo,
@@ -263,6 +270,25 @@ const BarMenuScreen = () => {
         </View>
       )}
 
+      {showDrinkPrompt && (
+        <View style={styles.drinkPrompt}>
+          <TouchableOpacity
+            style={styles.drinkPromptMain}
+            onPress={goDrinkLog}
+            accessibilityRole="button"
+            accessibilityLabel="오늘 마신 잔 기록하기">
+            <Text style={styles.drinkPromptText}>오늘 마신 잔 기록하기 ›</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setShowDrinkPrompt(false)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel="닫기">
+            <Text style={styles.drinkPromptClose}>✕</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {loading ? (
         <SkeletonList count={5} variant="row" />
       ) : error ? (
@@ -345,6 +371,28 @@ const styles = StyleSheet.create({
     fontSize: fontPercentage(fontSize.sm),
     color: '#8A5A00',
     lineHeight: fontPercentage(20),
+  },
+
+  drinkPrompt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: widthPercentage(spacing.lg),
+    marginTop: heightPercentage(spacing.md),
+    paddingHorizontal: widthPercentage(spacing.lg),
+    paddingVertical: heightPercentage(spacing.md),
+    borderRadius: radius.md,
+    backgroundColor: colors.bgInverse,
+  },
+  drinkPromptMain: { flex: 1 },
+  drinkPromptText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontPercentage(fontSize.base),
+    color: colors.textInverse,
+  },
+  drinkPromptClose: {
+    fontFamily: fonts.regular,
+    fontSize: fontPercentage(fontSize.sm),
+    color: colors.textTertiary,
   },
 
   gate: {

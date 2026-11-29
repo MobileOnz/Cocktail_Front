@@ -163,16 +163,31 @@ export function CocktailDetailScreen({ route }: Props) {
     }
   };
 
-  // 히어로 변형 이미지가 404 나면 원본으로 되돌린다(변형 URL 이 아직 없는 환경 대비).
   // 잔 이미지는 제거했다 — 13장을 105종이 돌려 쓰고 있어 상세마다 같은 그림이 반복됐다.
-  const [heroErrored, setHeroErrored] = useState(false);
+  //
+  // 히어로는 변형 → 원본 → 없음, 이렇게 한 단계씩 내려간다.
+  //
+  // 원본까지 404 면 사진이 없는 것으로 봐야 한다. 예전에는 실패하면 원본으로
+  // 되돌리기만 해서, 원본도 없을 때 Image 가 아무것도 그리지 않고 빈 칸만 남았다.
+  // 사진을 내린 칵테일에서 이게 그대로 드러난다 — 앱이 들고 있는 24시간 캐시는
+  // 이미 사라진 URL 을 계속 가리키기 때문에, 서버에서 내려도 한동안 옛 주소로 온다.
+  const [heroStage, setHeroStage] = useState<'variant' | 'original' | 'failed'>(
+    'variant',
+  );
   const { showToast } = useToast();
 
-  const heroUri = vm.detail
-    ? (heroErrored
+  // 다른 칵테일로 넘어가면 실패 상태를 들고 가지 않는다.
+  const detailId = vm.detail?.id;
+  useEffect(() => {
+    setHeroStage('variant');
+  }, [detailId]);
+
+  const heroUri =
+    !vm.detail || heroStage === 'failed'
+      ? null
+      : heroStage === 'original'
         ? vm.detail.imageUrl
-        : (vm.detail.imageUrlDetail ?? vm.detail.imageUrl))
-    : null;
+        : (vm.detail.imageUrlDetail ?? vm.detail.imageUrl);
 
   const handleShare = async () => {
     if (!vm.detail) { return; }
@@ -300,7 +315,14 @@ export function CocktailDetailScreen({ route }: Props) {
           <Image
             source={{uri: heroUri}}
             style={styles.image}
-            onError={() => setHeroErrored(true)}
+            onError={() =>
+              setHeroStage(stage =>
+                // 변형본이 따로 있을 때만 원본을 한 번 더 시도할 가치가 있다.
+                stage === 'variant' && vm.detail?.imageUrlDetail
+                  ? 'original'
+                  : 'failed',
+              )
+            }
           />
         ) : (
           // 사진이 없어도 같은 높이를 차지해야 한다. 안 그러면 히어로가 0 으로 접혀

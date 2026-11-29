@@ -420,12 +420,12 @@ const HomeFeedScreen = () => {
         {latestNews.length > 0 && (
           <View>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>최신 칵테일 뉴스</Text>
+              <Text style={styles.sectionTitle}>새로 올라온 글</Text>
               {/* 탭 전환이라 탭바가 유지된다 — 스택 화면(NewsScreen)으로 푸시하면 탭바가 사라진다. */}
               <TouchableOpacity
                 onPress={() => navigation.navigate('매거진')}
                 accessibilityRole="button"
-                accessibilityLabel="최신 칵테일 뉴스 전체보기"
+                accessibilityLabel="새로 올라온 글 전체보기"
                 hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
                 <Text style={styles.sectionMore}>전체보기</Text>
               </TouchableOpacity>

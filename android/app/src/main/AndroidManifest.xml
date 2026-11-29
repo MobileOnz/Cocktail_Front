@@ -19,7 +19,8 @@
         android:theme="@style/AppTheme"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
-        android:extractNativeLibs="false">
+        android:extractNativeLibs="false"
+        android:enableOnBackInvokedCallback="false">
         
            <!-- 카카오 SDK 설정 -->
         <meta-data
@@ -44,6 +45,13 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
+            <!-- Android 16(API 36) 은 최소너비 600dp 이상 화면에서 screenOrientation 을
+                 무시한다. 태블릿·폴더블에서 세로 고정이 풀린다는 뜻이다. 앱이 가로
+                 레이아웃을 준비하기 전까지 임시로 막아 둔다.
+                 API 37 부터는 이 속성도 안 먹으므로, 그 전에 가로 대응을 해야 한다. -->
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

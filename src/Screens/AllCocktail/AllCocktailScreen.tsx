@@ -4,9 +4,7 @@ import React, {useCallback, useMemo, useRef} from 'react';
 import {
   StyleSheet,
   View,
-  Pressable,
   TouchableOpacity,
-  Platform,
   Image,
   FlatList,
   Dimensions,
@@ -14,7 +12,7 @@ import {
 import {ActivityIndicator, Text} from 'react-native-paper';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTabBarSpace, getFloatingTabBarStyle} from '../../lib/layout';
-import {fontPercentage, heightPercentage} from '../../assets/styles/FigmaScreen';
+import {fontPercentage} from '../../assets/styles/FigmaScreen';
 import {night, space} from '../../lib/theme';
 import OpenBottomSheet, {
   OpenBottomSheetHandle,
@@ -26,13 +24,13 @@ import FilterBottomSheet, {
 } from '../../Components/BottomSheet/FilterBottomSheet/FilterBottomSheet';
 import {DEFAULT_FILTER} from '../../Components/BottomSheet/FilterBottomSheet/FilterBottomSheetViewModel';
 import FilterTriggerRow from '../../Components/Filter/FilterTriggerRow';
+import {FilterSheetFooter} from '../../Components/BottomSheet/FilterSheetParts';
 import useAllCocktailViewModel from './AllCocktailViewModel';
 import ErrorState from '../../Components/common/ErrorState';
 import EmptyState from '../../Components/common/EmptyState';
 import SkeletonList from '../../Components/common/SkeletonList';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {RootStackParamList} from '../../Navigation/Navigation';
-import MIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 type StackProps = NativeStackScreenProps<
   RootStackParamList,
@@ -250,28 +248,13 @@ const AllCocktailScreen = ({navigation, embedded = false}: Props) => {
         avoidTabBar={false}
         onIndexChange={handleFilterSheetIndexChange}
         footer={
-          <View style={styles.footer}>
-            <Pressable
-              style={styles.resetButton}
-              onPress={() => filterRef.current?.reset()}>
-              <MIcon
-                name="refresh"
-                size={20}
-                color="#444"
-                style={styles.resetIcon}
-              />
-              <Text style={styles.resetText}>초기화</Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.applyButton}
-              onPress={() => {
-                filterRef.current?.apply();
-                bottomSheetRef.current?.close?.();
-              }}>
-              <Text style={styles.applyText}>적용하기</Text>
-            </Pressable>
-          </View>
+          <FilterSheetFooter
+            onReset={() => filterRef.current?.reset()}
+            onApply={() => {
+              filterRef.current?.apply();
+              bottomSheetRef.current?.close?.();
+            }}
+          />
         }>
         <FilterBottomSheet
           ref={filterRef}
@@ -391,60 +374,5 @@ const styles = StyleSheet.create({
     color: night.textFaint,
     fontFamily: 'Pretendard-Regular',
     fontSize: fontPercentage(16),
-  },
-  footer: {
-    flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: night.ink,
-    borderTopWidth: 1,
-    borderTopColor: night.line,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000000',
-        shadowOffset: {
-          width: 0,
-          height: -2,
-        },
-        shadowOpacity: 0.08,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 5,
-      },
-    }),
-  },
-  resetButton: {
-    flex: 1,
-    flexDirection: 'row',
-    height: heightPercentage(50),
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: night.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  resetIcon: {
-    marginRight: 4,
-    transform: [{scaleX: -1}],
-  },
-  applyButton: {
-    flex: 2,
-    height: heightPercentage(50),
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: night.accent,
-  },
-  resetText: {
-    fontFamily: 'Pretendard-Medium',
-    fontSize: 14,
-    color: night.textDim,
-  },
-  applyText: {
-    fontFamily: 'Pretendard-Medium',
-    fontSize: 14,
-    color: night.onAccent,
   },
 });
