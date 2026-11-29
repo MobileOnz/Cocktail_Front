@@ -34,6 +34,8 @@ export interface NewsCard {
   /** ISO-8601 LocalDateTime, 타임존 없음. 예: "2026-06-25T16:43:51.297446" */
   publishedAt: string;
   viewCount: number;
+  /** 매거진 영상 글의 유튜브·인스타 링크(서버가 표준 주소로 정리). 구 서버·영상 없는 글은 없거나 null. */
+  videoUrl?: string | null;
 }
 
 /** GET /api/v2/news/{id} → data */
@@ -131,6 +133,8 @@ export interface MagazineDetail {
   /** ISO-8601 LocalDateTime, 타임존 없음. */
   publishedAt: string;
   tags: string[];
+  /** 있으면 대표 이미지 자리에 영상을 재생한다. */
+  videoUrl?: string | null;
 }
 
 /** GET /api/v2/cocktails/{id}/steps → data[] */
@@ -165,6 +169,7 @@ export type FeedItem =
       categoryLabel?: string;
       imageUrl?: string | null;
       publishedAt?: string;
+      videoUrl?: string;
     }
   | {
       type: 'guide';

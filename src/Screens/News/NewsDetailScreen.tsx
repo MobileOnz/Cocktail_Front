@@ -24,6 +24,7 @@ import ErrorBoundary from '../../Components/common/ErrorBoundary';
 import ErrorState from '../../Components/common/ErrorState';
 import SkeletonList from '../../Components/common/SkeletonList';
 import { formatDate } from '../../lib/date';
+import VideoEmbed, { parseVideoUrl } from '../../Components/magazine/VideoEmbed';
 
 const NewsDetailScreen = () => {
   const insets = useSafeAreaInsets();
@@ -75,6 +76,11 @@ const NewsDetailScreen = () => {
     navigation.navigate('BarDetailScreen', { slug });
   };
 
+  // 영상 글이면 대표 이미지 자리에 영상을 튼다. 모르는 링크면 대표 이미지로 돌아간다.
+  const video = parseVideoUrl(detail?.videoUrl);
+  // 서버는 구 앱을 위해 출처 맨 앞에 영상 링크를 끼워 준다. 플레이어 아래에 이미 있으니 여기선 뺀다.
+  const sources = (detail?.refs?.sources ?? []).filter(s => !video || s.url !== video.url);
+
   const titleText = detail?.titleLines && detail.titleLines.length > 0
     ? detail.titleLines.join('\n')
     : detail?.title ?? '';
@@ -105,7 +111,9 @@ const NewsDetailScreen = () => {
           contentContainerStyle={{ paddingBottom: insets.bottom + heightPercentage(spacing.xxxl) }}
           showsVerticalScrollIndicator={false}
         >
-          {!!detail.heroImage && (
+          {video ? (
+            <VideoEmbed source={video} />
+          ) : !!detail.heroImage && (
             <>
               <Image source={{ uri: detail.heroImage }} style={styles.hero} resizeMode="cover" />
               {!!detail.imageCaption && (
@@ -165,10 +173,10 @@ const NewsDetailScreen = () => {
               </View>
             )}
 
-            {detail.refs?.sources && detail.refs.sources.length > 0 && (
+            {sources.length > 0 && (
               <View style={styles.sources}>
                 <Text style={styles.sourcesTitle}>출처</Text>
-                {detail.refs.sources.map((s, i) => (
+                {sources.map((s, i) => (
                   <TouchableOpacity key={i} onPress={() => openSource(s.url)} accessibilityRole="link">
                     <Text style={styles.sourceLink}>· {s.title}</Text>
                   </TouchableOpacity>
