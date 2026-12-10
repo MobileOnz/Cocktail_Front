@@ -81,6 +81,14 @@ const NewsDetailScreen = () => {
   // 서버는 구 앱을 위해 출처 맨 앞에 영상 링크를 끼워 준다. 플레이어 아래에 이미 있으니 여기선 뺀다.
   const sources = (detail?.refs?.sources ?? []).filter(s => !video || s.url !== video.url);
 
+  // 본문 첫 사진은 서버가 대표 사진으로 빼 간다. 영상 글은 그 자리를 영상이 쓰므로 본문 앞에 되살린다.
+  // 유튜브 썸네일이거나 본문 블록에 이미 있는 사진이면 두 번 그리지 않는다.
+  const leadPhoto =
+    video && detail?.heroImage && !detail.heroImage.startsWith('https://i.ytimg.com/') &&
+    !detail.content?.some(b => b.type === 'image' && (b as { src?: string }).src === detail.heroImage)
+      ? detail.heroImage
+      : null;
+
   const titleText = detail?.titleLines && detail.titleLines.length > 0
     ? detail.titleLines.join('\n')
     : detail?.title ?? '';
@@ -140,6 +148,15 @@ const NewsDetailScreen = () => {
               <Text style={styles.summary} {...koreanBreak}>
                 {detail.dek}
               </Text>
+            )}
+
+            {!!leadPhoto && (
+              <View style={styles.leadPhotoBox}>
+                <Image source={{ uri: leadPhoto }} style={styles.leadPhoto} resizeMode="cover" />
+                {!!detail.imageCaption && (
+                  <Text style={styles.leadCaption} {...koreanBreak}>{detail.imageCaption}</Text>
+                )}
+              </View>
             )}
 
             {/* 본문 블록은 서버 JSONB 원본이라 형태를 보장할 수 없다.
@@ -213,6 +230,19 @@ const styles = StyleSheet.create({
     fontSize: fontPercentage(fontSize.xs),
     color: night.textFaint,
     paddingHorizontal: widthPercentage(spacing.xl),
+    paddingTop: heightPercentage(spacing.sm),
+  },
+  leadPhotoBox: { marginBottom: heightPercentage(spacing.xl) },
+  leadPhoto: {
+    width: '100%',
+    height: heightPercentage(200),
+    borderRadius: radius.md,
+    backgroundColor: night.surfaceHigh,
+  },
+  leadCaption: {
+    fontFamily: fonts.regular,
+    fontSize: fontPercentage(fontSize.xs),
+    color: night.textFaint,
     paddingTop: heightPercentage(spacing.sm),
   },
   body: { padding: widthPercentage(spacing.xl) },
