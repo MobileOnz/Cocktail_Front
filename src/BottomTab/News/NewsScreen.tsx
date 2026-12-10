@@ -25,6 +25,7 @@ import type {
 import ErrorState from '../../Components/common/ErrorState';
 import EmptyState from '../../Components/common/EmptyState';
 import RemoteImage from '../../Components/common/RemoteImage';
+import PlayBadge from '../../Components/magazine/PlayBadge';
 import SkeletonList from '../../Components/common/SkeletonList';
 import {formatDate} from '../../lib/date';
 import {fonts, night, round, space} from '../../lib/theme';
@@ -228,15 +229,23 @@ const NewsScreen = () => {
       {/* 맨 Image 였을 땐 로딩 동안 그냥 빈칸이라 "사진이 느리게 뜬다"로 읽혔다.
           RemoteImage 는 같은 크기로 로딩 펄스 → 실패 시 '이미지 준비중' 까지 그린다.
           imageUrl 이 null 이어도 영역을 유지해 목록 높이가 흔들리지 않는다. */}
-      {!!item.imageUrl && (
-        <RemoteImage
-          uri={item.imageUrl}
-          style={styles.newsImage}
-          resizeMode="cover"
-          tone="dark"
-          label={item.title}
-          accessibilityLabel={`${item.title} 이미지`}
-        />
+      {/* 영상 글은 사진 위에 재생 표시. 사진이 없는 영상 글(인스타)도 같은 자리를 비워 두고 표시만 얹는다. */}
+      {(!!item.imageUrl || !!item.videoUrl) && (
+        <View>
+          {item.imageUrl ? (
+            <RemoteImage
+              uri={item.imageUrl}
+              style={styles.newsImage}
+              resizeMode="cover"
+              tone="dark"
+              label={item.title}
+              accessibilityLabel={`${item.title} 이미지`}
+            />
+          ) : (
+            <View style={styles.newsImage} />
+          )}
+          {!!item.videoUrl && <PlayBadge />}
+        </View>
       )}
       <View style={styles.newsContent}>
         <View style={styles.newsMeta}>

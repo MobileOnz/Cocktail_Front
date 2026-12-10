@@ -36,6 +36,7 @@ import SkeletonList from '../../Components/common/SkeletonList';
 import TopRightMenu from '../../Components/common/TopRightMenu';
 import {useTabBarSpace} from '../../lib/layout';
 import {formatDate} from '../../lib/date';
+import PlayBadge from '../../Components/magazine/PlayBadge';
 
 /** 홈 '인기 레시피' 가로 섹션 카드. 레시피북(칵테일) 내용을 홈 피드에 혼합한다. */
 type HomeCocktail = {id: number; korName: string; imageUrl?: string | null};
@@ -256,14 +257,22 @@ const HomeFeedScreen = () => {
       onPress={() => openNews(item.id)}
       accessibilityRole="button"
       accessibilityLabel={`뉴스 ${item.title} 열기`}>
-      {/* imageUrl 은 서버가 null 이면 키째로 생략한다(NON_NULL). 없으면 이미지 영역을 아예 안 그린다. */}
-      {!!item.imageUrl && (
-        <Image
-          source={{uri: item.imageUrl}}
-          style={styles.newsImage}
-          resizeMode="cover"
-          resizeMethod="resize"
-        />
+      {/* imageUrl 은 서버가 null 이면 키째로 생략한다(NON_NULL). 없으면 이미지 영역을 아예 안 그린다.
+          영상 글은 사진 위에 재생 표시 — 사진 없는 영상 글(인스타)도 자리를 비워 두고 표시만 얹는다. */}
+      {(!!item.imageUrl || !!item.videoUrl) && (
+        <View>
+          {item.imageUrl ? (
+            <Image
+              source={{uri: item.imageUrl}}
+              style={styles.newsImage}
+              resizeMode="cover"
+              resizeMethod="resize"
+            />
+          ) : (
+            <View style={styles.newsImage} />
+          )}
+          {!!item.videoUrl && <PlayBadge />}
+        </View>
       )}
       <View style={styles.newsBody}>
         <View style={styles.newsMeta}>
@@ -442,13 +451,20 @@ const HomeFeedScreen = () => {
                   onPress={() => openNews(n.id)}
                   accessibilityRole="button"
                   accessibilityLabel={`뉴스 ${n.title} 열기`}>
-                  {!!n.imageUrl && (
-                    <Image
-                      source={{uri: n.imageUrl}}
-                      style={styles.newsHImage}
-                      resizeMode="cover"
-                      resizeMethod="resize"
-                    />
+                  {(!!n.imageUrl || !!n.videoUrl) && (
+                    <View style={styles.newsHMedia}>
+                      {n.imageUrl ? (
+                        <Image
+                          source={{uri: n.imageUrl}}
+                          style={styles.newsHImage}
+                          resizeMode="cover"
+                          resizeMethod="resize"
+                        />
+                      ) : (
+                        <View style={styles.newsHImage} />
+                      )}
+                      {!!n.videoUrl && <PlayBadge size={34} />}
+                    </View>
                   )}
                   <Text style={styles.newsHCategory} numberOfLines={1}>
                     {n.categoryLabel ?? '뉴스'}
@@ -596,12 +612,12 @@ const styles = StyleSheet.create({
 
   // 최신 칵테일 뉴스 가로 카드 — 뉴스는 제목이 길어 레시피 카드보다 넓게 둔다.
   newsHCard: {width: widthPercentage(200)},
+  newsHMedia: {marginBottom: space.sm},
   newsHImage: {
     width: widthPercentage(200),
     height: widthPercentage(112),
     borderRadius: round.sm,
     backgroundColor: night.surfaceHigh,
-    marginBottom: space.sm,
   },
   newsHCategory: {
     fontFamily: fonts.bold,
